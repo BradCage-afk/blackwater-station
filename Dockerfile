@@ -1,11 +1,12 @@
-FROM docker.io/library/eclipse-temurin:21-jdk AS build
+# This image already contains Maven, so the build does not depend on downloading it.
+FROM docker.io/library/maven:3.9-eclipse-temurin-21 AS build
 WORKDIR /app
-COPY .mvn .mvn
-COPY mvnw pom.xml ./
-COPY src src
-# Kept modest for small build machines; the full Maven log appears in the build log if something fails.
 ENV MAVEN_OPTS="-Xmx512m"
-RUN ./mvnw -B -ntp -e -DskipTests package
+COPY pom.xml ./
+# Fetch dependencies first, retrying in case the network blips. This layer is reused until pom.xml changes.
+RUN for try in 1 2 3; do mvn -B -ntp dependency:go-offline && break; echo "Retrying downloads"; sleep 10; done
+COPY src src
+RUN for try in 1 2 3; do mvn -B -ntp -e -DskipTests package && break; [ "$try" = 3 ] && exit 1; echo "Retrying build"; sleep 10; done
 RUN java -Djarmode=tools -jar target/blackwater-station-0.1.0.jar extract --destination out
 
 FROM docker.io/library/eclipse-temurin:21-jre
