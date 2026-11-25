@@ -134,6 +134,16 @@ class PageTest {
     }
 
     @Test
+    void scanSaysItIsOnAndExplainsWhenTooEarly() throws Exception {
+        String url = send("/tutorial", null, null).getHeader("Location");
+        assertThat(page(url + "?mode=scan")).contains("Not yet, that comes later.").doesNotContain("Scan is on");
+        assertThat(count(page(url + "?mode=scan"), "class=\"spot\"[^>]*adjacent\">")).isEqualTo(2);
+        send(url + "/move", "room", "2");
+        assertThat(page(url + "?mode=scan")).contains("Scan is on. Now click room 3 on the map.", "choosing");
+        assertThat(page(url)).contains("Press Scan").doesNotContain("Scan is on");
+    }
+
+    @Test
     void badSeedsAreExplainedAndEscaped() throws Exception {
         MockHttpServletResponse r = send("/play", "seed", "\"><b>x");
         assertThat(r.getStatus()).isEqualTo(400);

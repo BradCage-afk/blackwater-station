@@ -10,13 +10,17 @@ final class GamePage {
     private final Mode mode;
     private final boolean live;
     private final boolean reveal;
+    /** A tutorial player chose an action before its step, so Move stays on and the page says why. */
+    private final boolean tooEarly;
 
     private GamePage(PageState page, Mode mode, boolean reveal) {
         this.page = page;
         this.v = page.view();
         this.live = v.status() == Status.ACTIVE;
         this.reveal = reveal && !live;
-        this.mode = live && mode.belongsTo(v.config().rules()) ? mode : Mode.MOVE;
+        boolean usable = live && mode.belongsTo(v.config().rules());
+        this.tooEarly = usable && mode != Mode.MOVE && page.step() != null && !page.step().action().equals(mode.path());
+        this.mode = usable && !tooEarly ? mode : Mode.MOVE;
     }
 
     static String render(PageState page, Mode mode, boolean reveal) {
@@ -47,7 +51,16 @@ final class GamePage {
         Tutorial.Step step = page.step();
         if (step == null) return "";
         return "<section class=\"lesson\" role=\"status\"><p class=\"odds\">Tutorial, step %d of %d</p><p>%s</p><p class=\"todo\">%s</p></section>\n"
-                .formatted(page.stepNumber(), page.stepCount(), step.happened(), step.todo());
+                .formatted(page.stepNumber(), page.stepCount(), step.happened(), todo(step));
+    }
+
+    private String todo(Tutorial.Step step) {
+        if (mode != Mode.MOVE) return name(mode) + " is on. Now click " + Wording.room(step.room()).toLowerCase(Locale.ROOT) + " on the map.";
+        return (tooEarly ? "Not yet, that comes later. " : "") + step.todo();
+    }
+
+    private static String name(Mode mode) {
+        return mode.path().substring(0, 1).toUpperCase(Locale.ROOT) + mode.path().substring(1);
     }
 
     /** Highlights the button the tutorial wants next, until its mode is on. */
@@ -72,20 +85,27 @@ final class GamePage {
         GameConfig c = v.config();
         boolean canPing = !v.pings().containsKey(v.position()) && v.power() >= c.pingCost();
         boolean normal = c.rules() == Ruleset.NORMAL;
-        return "<div class=\"buttons\">\n" + modeLink(Mode.MOVE, "Move", "Go to a connected room", c.moveCost(), "")
+        return (page.tutorial() ? "" : latest() + "<p class=\"hint" + (mode == Mode.MOVE ? "" : " on") + "\" role=\"status\">" + hint(map) + "</p>\n")
+                + "<div class=\"buttons\">\n" + modeLink(Mode.MOVE, "Move", "Go to a connected room", c.moveCost(), "")
                 + (normal ? modeLink(Mode.SCAN, "Scan", "Is a connected room flooded?", c.scanCost(), "s")
                 : post("ping", guide("ping"), "accesskey=\"p\"" + (canPing ? "" : " disabled"), label("Ping", "Count hazards within " + c.pingRange() + " corridors", c.pingCost()))
                 + modeLink(Mode.BRACE, "Brace", "Make an unknown room safe to enter", c.braceCost(), "b")
                 + modeLink(Mode.MARK, "Mark", "Note a room you suspect", 0, "m")) + "</div>\n"
                 + (page.tutorial() ? "" : post("agent", "ai-step", "accesskey=\"a\"" + (page.aiReason() == null ? "" : " autofocus"),
                         "<span>AI step <small>Let the AI choose and explain one action</small></span>"))
-                + (page.tutorial() ? "" : "<p class=\"hint\">" + hint(map) + "</p>\n")
                 + (page.message() == null ? "" : "<p class=\"error\" role=\"alert\">" + Html.escape(page.message()) + "</p>\n");
+    }
+
+    /** What the last scan, ping or brace did. Moves are already explained by the clue. */
+    private String latest() {
+        PageState.Entry last = page.journal().get(0);
+        boolean moved = last.power() == v.config().moveCost();
+        return last.power() == 0 || moved || page.aiReason() != null ? "" : "<p class=\"latest\" role=\"status\">" + last.text() + "</p>\n";
     }
 
     private String modeLink(Mode target, String name, String help, int cost, String key) {
         return "<a class=\"button" + guide(target.path()) + "\" href=\"/play/%s?mode=%s#board\"%s%s>%s</a>\n".formatted(page.id(), target.path(),
-                mode == target ? " aria-current=\"true\"" : "", key.isEmpty() ? "" : " accesskey=\"" + key + "\"", label(name, help, cost));
+                mode == target ? " aria-current=\"true\"" : "", key.isEmpty() ? "" : " accesskey=\"" + key + "\"", label(mode == target && target != Mode.MOVE ? name + " is on" : name, help, cost));
     }
 
     private static String label(String name, String help, int cost) {
@@ -100,10 +120,10 @@ final class GamePage {
         GameConfig c = v.config();
         return switch (mode) {
             case SCAN -> v.power() < c.scanCost() ? "Scanning needs " + c.scanCost() + " power. Press Move to go on."
-                    : map.anyAllowed() ? "Click a connected dashed room to scan it." : "No connected room needs scanning. Press Move to go on.";
-            case MARK -> "Marking: click any unknown room to add or remove a ?. It is only a note to yourself. Press Move to go on.";
+                    : map.anyAllowed() ? "Scan is on. Click a highlighted room to check it." : "No connected room needs scanning. Press Move to go on.";
+            case MARK -> "Mark is on. Click any unknown room to add or remove a ?. It is only a note to yourself. Press Move to go on.";
             case BRACE -> v.power() < c.braceCost() ? "Bracing needs " + c.braceCost() + " power. Press Move to go on."
-                    : map.anyAllowed() ? "Bracing: click a connected dashed room. You can then enter it safely."
+                    : map.anyAllowed() ? "Brace is on. Click a highlighted room. You can then enter it safely."
                     : "No connected room needs bracing. Press Move to go on.";
             case MOVE -> "Click a thick-outlined room to move."
                     + (c.rules() == Ruleset.NORMAL ? "" : v.pings().containsKey(v.position()) ? " You have already pinged here."
