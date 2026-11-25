@@ -55,7 +55,7 @@ final class GamePage {
     }
 
     private String todo(Tutorial.Step step) {
-        if (mode != Mode.MOVE) return name(mode) + " is on. Now click " + Wording.room(step.room()).toLowerCase(Locale.ROOT) + " on the map.";
+        if (mode != Mode.MOVE) return name(mode) + " is on. Now click " + v.map().name(step.room()) + " on the map.";
         return (tooEarly ? "Not yet, that comes later. " : "") + step.todo();
     }
 

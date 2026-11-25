@@ -19,8 +19,8 @@ class SimulationTest {
         double logic = run(rules, "Logic AI", seed -> new LogicAgent());
         double ignore = run(rules, "Ignore clues, check every room", seed -> SimulationTest::ignoreClues);
         double random = run(rules, "Random moves", RandomAgent::new);
-        assertThat(logic).isGreaterThan(0.95);
-        assertThat(ignore).isLessThan(0.6);
+        assertThat(logic).isGreaterThan(0.9);
+        assertThat(ignore).isLessThan(0.3);
         assertThat(random).isLessThan(0.05);
     }
 

@@ -11,7 +11,7 @@ import java.util.stream.IntStream;
 public final class StationGenerator {
     private static final int SIDE = 4;
     private static final int ROOMS = SIDE * SIDE;
-    private static final int EXTRA_CORRIDORS = 6;
+    private static final int EXTRA_CORRIDORS = 9;
     private static final int MAX_DEGREE = 4;
     private static final int AIRLOCK_DEGREE = 3;
     private static final int HAZARD_ATTEMPTS = 2_000;
@@ -23,7 +23,7 @@ public final class StationGenerator {
             StationMap map = buildMap(random);
             if (map == null) continue;
             SortedSet<Integer> cores = placeCores(map, config, random);
-            if (!StationRules.needsDeduction(map, cores)) continue;
+            if (!StationRules.isInteresting(map, cores, config)) continue;
             SortedMap<Integer, Hazard> hazards = placeHazards(map, cores, config, random);
             if (hazards != null) return new Station(map, cores, hazards);
         }
@@ -88,7 +88,8 @@ public final class StationGenerator {
         List<Integer> airlocks = IntStream.range(0, ROOMS)
                 .filter(r -> onEdge(r) && links.get(r).size() == AIRLOCK_DEGREE).boxed().toList();
         if (airlocks.isEmpty()) return null;
-        return numbered(links, airlocks.get(random.nextInt(airlocks.size())), random);
+        StationMap map = numbered(links, airlocks.get(random.nextInt(airlocks.size())), random);
+        return StationRules.hasNoDeadEnds(map) ? map : null;
     }
 
     /** Orthogonal corridors, plus one diagonal per cell so corridors never cross. */

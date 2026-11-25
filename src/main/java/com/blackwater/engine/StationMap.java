@@ -19,6 +19,11 @@ public record StationMap(List<Room> rooms) {
         return room >= 0 && room < size();
     }
 
+    /** A room's name in a sentence. */
+    public String name(int room) {
+        return room == AIRLOCK ? "the airlock" : "room " + rooms.get(room).label();
+    }
+
     public SortedSet<Integer> neighbours(int room) {
         return rooms.get(room).neighbours();
     }
