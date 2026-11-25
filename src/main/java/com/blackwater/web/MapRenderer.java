@@ -32,8 +32,8 @@ final class MapRenderer {
             case ESCAPED -> " won";
             default -> " lost";
         };
-        add("<form id=\"board\" class=\"board%s%s\" method=\"post\" action=\"/play/%s/%s\" aria-label=\"Station map\">\n",
-                state, mode == Mode.MOVE ? "" : " choosing", page.id(), mode.path());
+        add("<form id=\"board\" class=\"board%s%s\" method=\"post\" action=\"/play/%s/%s#board\" aria-label=\"Station map\">%s\n",
+                state, mode == Mode.MOVE ? "" : " choosing", page.id(), mode.path(), GamePage.turn(page));
         drawMap();
         for (Room room : v.map().rooms()) drawButton(room);
         return out.append("</form>\n").toString();

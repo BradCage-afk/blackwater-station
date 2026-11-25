@@ -3,5 +3,6 @@ services:
     name: blackwater-station
     runtime: docker
     plan: free
+    region: singapore
     branch: main
     healthCheckPath: /healthz

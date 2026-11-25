@@ -97,6 +97,10 @@ class GameService {
         return session != null && !session.idleSince(cutoff()) && session.resumable();
     }
 
+    boolean isCurrent(String id, Integer version) {
+        return find(id).isCurrent(version);
+    }
+
     void say(String id, String message) {
         find(id).say(message);
     }

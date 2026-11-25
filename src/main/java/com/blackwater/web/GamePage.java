@@ -107,10 +107,10 @@ final class GamePage {
                 .formatted(a.path(), a == page.autoplay(), Wording.capital(a.path()))).collect(Collectors.joining());
         return "<section class=\"assistant\" aria-label=\"AI tools\">\n<div class=\"tools\">\n"
                 + (playing ? "" : post("agent", "", "accesskey=\"a\"" + (page.aiReason() == null ? "" : " autofocus"), "AI step"))
-                + "<form method=\"post\" action=\"/play/%s/autoplay\"><button class=\"%s\" name=\"speed\" value=\"%s\">%s</button></form>\n"
-                .formatted(page.id(), playing ? "primary" : "", playing ? "off" : "normal", playing ? "Pause" : "Autoplay")
+                + "<form method=\"post\" action=\"/play/%s/autoplay\">%s<button class=\"%s\" name=\"speed\" value=\"%s\">%s</button></form>\n"
+                .formatted(page.id(), turn(), playing ? "primary" : "", playing ? "off" : "normal", playing ? "Pause" : "Autoplay")
                 + post("risks", "", "aria-pressed=\"" + (page.risks() != null) + "\"", "Risk map") + "</div>\n"
-                + (playing ? "<form class=\"speeds\" method=\"post\" action=\"/play/" + page.id() + "/autoplay\" aria-label=\"Speed\">" + speeds + "</form>\n" : "")
+                + (playing ? "<form class=\"speeds\" method=\"post\" action=\"/play/" + page.id() + "/autoplay\" aria-label=\"Speed\">" + turn() + speeds + "</form>\n" : "")
                 + (page.risks() == null ? "" : "<p class=\"scale\"><span>Safe</span><i class=\"heat-0\"></i><i class=\"heat-1\"></i><i class=\"heat-2\"></i><i class=\"heat-3\"></i><i class=\"heat-4\"></i><span>Deadly</span></p>\n")
                 + "</section>\n";
     }
@@ -132,7 +132,17 @@ final class GamePage {
     }
 
     private String post(String path, String css, String attributes, String label) {
-        return "<form method=\"post\" action=\"/play/%s/%s\"><button class=\"%s\" %s>%s</button></form>\n".formatted(page.id(), path, css, attributes, label);
+        return "<form method=\"post\" action=\"/play/%s/%s%s\">%s<button class=\"%s\" %s>%s</button></form>\n".formatted(page.id(), path,
+                path.equals("agent") ? "" : "#board", turn(), css, attributes, label);
+    }
+
+    /** Hidden field that lets the server ignore clicks made on an out-of-date page. */
+    String turn() {
+        return turn(page);
+    }
+
+    static String turn(PageState page) {
+        return "<input type=\"hidden\" name=\"turn\" value=\"" + page.version() + "\">";
     }
 
     private String hint(MapRenderer map) {

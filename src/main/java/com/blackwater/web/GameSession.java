@@ -21,6 +21,8 @@ final class GameSession {
     private Integer cameFrom;
     private boolean pinged;
     private int step;
+    /** Goes up with every change, so a page can tell whether a click was made on an older copy of it. */
+    private int version;
     private boolean aiHelped;
     private boolean riskMap;
     private Autoplay autoplay;
@@ -66,6 +68,7 @@ final class GameSession {
     synchronized void toggleRiskMap() {
         requireNoTutorial();
         riskMap = !riskMap;
+        version++;
         if (riskMap && engine.view(state).status() == Status.ACTIVE) aiHelped = true;
     }
 
@@ -73,6 +76,7 @@ final class GameSession {
     synchronized void autoplay(Autoplay speed) {
         requireNoTutorial();
         autoplay = engine.view(state).status() == Status.ACTIVE ? speed : null;
+        version++;
         lastAutoStep = Instant.MIN;
     }
 
@@ -97,6 +101,7 @@ final class GameSession {
         PlayerView before = engine.view(state);
         PlayerView after = engine.apply(state, action);
         step++;
+        version++;
         journal.add(0, new PageState.Entry(prefix + Wording.journal(before, after, action), before.power() - after.power()));
         marks.removeAll(after.readings().keySet());
         marks.removeAll(after.braced());
@@ -117,6 +122,7 @@ final class GameSession {
         checkTutorial("mark", room);
         if (!marks.remove(room)) marks.add(room);
         step++;
+        version++;
         message = null;
     }
 
@@ -169,7 +175,7 @@ final class GameSession {
                 cameFrom, pinged, over ? seed : null, over && tutorial == null ? rival(v) : null,
                 tutorial != null, next, step + 1, tutorial == null ? 0 : tutorial.steps().size(),
                 over && tutorial != null ? tutorial.ending() : null,
-                riskMap && !over ? BeliefMap.of(v) : null, autoplay);
+                riskMap && !over ? BeliefMap.of(v) : null, autoplay, version);
         message = null;
         cameFrom = null;
         pinged = false;
@@ -178,6 +184,11 @@ final class GameSession {
 
     synchronized boolean resumable() {
         return engine.view(state).status() == Status.ACTIVE;
+    }
+
+    /** False if the click came from a page that is out of date, such as a double click or a resubmitted form. */
+    synchronized boolean isCurrent(Integer seen) {
+        return seen == null || seen == version;
     }
 
     void touch(Instant now) {
