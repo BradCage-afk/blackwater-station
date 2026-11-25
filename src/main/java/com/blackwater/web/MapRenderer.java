@@ -32,8 +32,8 @@ final class MapRenderer {
             case ESCAPED -> " won";
             default -> " lost";
         };
-        add("<form id=\"board\" class=\"board%s\" method=\"post\" action=\"/play/%s/%s\" aria-label=\"Station map\">\n",
-                state, page.id(), mode.path());
+        add("<form id=\"board\" class=\"board%s%s\" method=\"post\" action=\"/play/%s/%s\" aria-label=\"Station map\">\n",
+                state, mode == Mode.MOVE ? "" : " choosing", page.id(), mode.path());
         drawMap();
         for (Room room : v.map().rooms()) drawButton(room);
         return out.append("</form>\n").toString();
@@ -56,6 +56,7 @@ final class MapRenderer {
             for (int id : a.neighbours().tailSet(a.id())) {
                 Room b = v.map().rooms().get(id);
                 boolean seen = v.readings().containsKey(a.id()) || v.readings().containsKey(id);
+                add("<line class=\"hull\" x1=\"%d\" y1=\"%d\" x2=\"%d\" y2=\"%d\"/>\n", a.x(), a.y(), b.x(), b.y());
                 add("<line class=\"corridor%s\" x1=\"%d\" y1=\"%d\" x2=\"%d\" y2=\"%d\"/>\n", seen ? " seen" : "", a.x(), a.y(), b.x(), b.y());
             }
         }
@@ -71,16 +72,17 @@ final class MapRenderer {
         boolean here = id == v.position();
         Hazard hazard = hazards.get(id);
         add("<g class=\"room %s%s%s\" transform=\"translate(%d %d)\">", knowledge(id), allowed(id) ? " can" : "", here ? " here" : "", room.x(), room.y());
+        OptionalDouble risk = risk(id);
         if (id == 0) add("<rect class=\"shape\" x=\"-42\" y=\"-42\" width=\"84\" height=\"84\"/>");
-        else add("<circle class=\"shape\" r=\"42\"/><circle class=\"inner\" r=\"34\"/>");
+        else add("<circle class=\"shape%s\" r=\"42\"/><circle class=\"inner\" r=\"34\"/>", risk.isEmpty() ? "" : " heat-" + Math.min(4, (int) (risk.getAsDouble() * 5)));
         if (hazard != null) symbol(symbolOf(hazard), 0, -2, 46, "hazard");
         boolean counting = v.config().rules() == Ruleset.NORMAL;
         Percepts reading = v.readings().get(id);
         if (counting) {
-            text(0, -60, "label", id == 0 ? "Airlock" : String.valueOf(id));
+            text(0, -60, "label", room.label());
             if (reading != null && hazard == null) text(0, 18, "number count", String.valueOf(reading.count()));
         } else {
-            text(0, hazard == null ? 14 : -66, hazard == null ? "number" : "number small", id == 0 ? "A" : String.valueOf(id));
+            text(0, hazard == null ? 14 : -66, hazard == null ? "number" : "number small", id == 0 ? "" : room.label());
             if (id == 0) text(0, -62, "label", "Airlock");
         }
         if (page.step() != null && Integer.valueOf(id).equals(page.step().room())) add("<circle class=\"target\" r=\"92\"/>");
@@ -96,8 +98,23 @@ final class MapRenderer {
             add("<circle class=\"ping-badge\" cx=\"%d\" cy=\"%d\" r=\"23\"/>", x, y);
             text(x, y + 11, "ping-count", String.valueOf(v.pings().get(id)));
         }
+        if (risk.isPresent()) text(0, counting ? 12 : 80, "risk", percent(risk.getAsDouble()));
         if (reading != null && !counting) drawReading(Wording.felt(reading));
         add("</g>\n");
+    }
+
+    /** The AI's exact risk for a room nobody knows about yet, when the risk map is on. */
+    private OptionalDouble risk(int id) {
+        boolean unsure = knowledge(id).equals("unknown") || knowledge(id).equals("suspected");
+        return page.risks() == null || !unsure ? OptionalDouble.empty() : OptionalDouble.of(page.risks().rooms().get(id).risk());
+    }
+
+    /** 0% and 100% are shown only when certain. */
+    private static String percent(double risk) {
+        long rounded = Math.round(risk * 100);
+        if (risk > 0 && rounded == 0) return "&lt;1%";
+        if (risk < 1 && rounded == 100) return "&gt;99%";
+        return rounded + "%";
     }
 
     private void drawReading(List<String> felt) {
@@ -111,8 +128,9 @@ final class MapRenderer {
 
     private void drawButton(Room room) {
         int id = room.id();
-        StringJoiner label = new StringJoiner(", ").add(Wording.room(id)).add(words(id));
+        StringJoiner label = new StringJoiner(", ").add(Wording.room(v.map(), id)).add(words(id));
         if (v.cores().contains(id)) label.add(v.collected().contains(id) ? "core recovered" : "holds a core");
+        if (risk(id).isPresent()) label.add("risk " + percent(risk(id).getAsDouble()));
         if (v.pings().containsKey(id)) label.add("sonar " + v.pings().get(id));
         if (id == v.position()) label.add("drone is here");
         else if (v.map().neighbours(v.position()).contains(id)) label.add("adjacent");
@@ -121,7 +139,7 @@ final class MapRenderer {
     }
 
     boolean allowed(int id) {
-        return mode.allows(v, safe, id);
+        return page.autoplay() == null && mode.allows(v, safe, id);
     }
 
     boolean anyAllowed() {

@@ -12,6 +12,10 @@ final class Html {
     }
 
     static String page(String body) {
+        return page(body, "");
+    }
+
+    static String page(String body, String extraHead) {
         return """
                 <!doctype html>
                 <html lang="en">
@@ -25,6 +29,7 @@ final class Html {
                 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Saira+Extra+Condensed:wght@600&display=swap">
                 <link rel="stylesheet" href="/css/tokens.css">
                 <link rel="stylesheet" href="/css/main.css">
+                """ + extraHead + """
                 </head>
                 <body>
                 """ + SYMBOLS + body + "</body>\n</html>\n";
@@ -46,7 +51,8 @@ final class Html {
     private static final String NORMAL = """
             <p><strong>Each room shows how many flooded rooms are next door. Grab 3 cores (diamonds) and get back to the airlock before the power dies.</strong></p>
             <ul>
-            <li>You have 18 power. 5 rooms are flooded, and entering one destroys the drone.</li>
+            <li>You have 17 power. 6 rooms are flooded, and entering one destroys the drone.</li>
+            <li>The shortest route to all the cores is always blocked by a flooded room.</li>
             <li>Green ticks are safe. Dashed rooms are unknown. Red is flooded.</li>
             <li><strong>Move</strong> (1 power): go to a connected room.</li>
             <li><strong>Scan</strong> (2 power): find out whether a connected room is flooded.</li>
@@ -54,8 +60,8 @@ final class Html {
             """;
 
     private static final String EXPERT = """
-            <p><strong>Goal:</strong> collect all 3 cores (diamonds) and return to the airlock (A). You have 20 power, and every action except Mark spends some.</p>
-            <p><strong>Danger:</strong> 6 rooms hide a hazard that destroys the drone. Solid green rooms with a tick are safe. Dashed rooms are unknown.</p>
+            <p><strong>Goal:</strong> collect all 3 cores (diamonds) and return to the airlock. You have 18 power, and every action except Mark spends some.</p>
+            <p><strong>Danger:</strong> 6 rooms hide a hazard that destroys the drone, and one always blocks the shortest route to all the cores. Solid green rooms with a tick are safe. Dashed rooms are unknown.</p>
             <h3>Clues appear when you enter a room</h3>
             <ul class="clues">
             <li><svg aria-hidden="true"><use href="#sym-pressure"/></svg><span><strong>Pressure:</strong> a connected room has a hull breach.</span></li>
@@ -71,6 +77,6 @@ final class Html {
             <dt>Mark, free</dt><dd>Press Mark, then click rooms to put a ? on them. It changes nothing in the game.</dd>
             </dl>
             <h3>Example</h3>
-            <p>You enter room 5 and feel static. Its only unknown neighbour is room 11, so 11 must hold the live cable. Go around it, or brace it and pass through.</p>
+            <p>You enter room B3 and feel static. Its only unknown neighbour is room C2, so C2 must hold the live cable. Go around it, or brace it and pass through.</p>
             """;
 }

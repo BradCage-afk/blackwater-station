@@ -8,8 +8,12 @@ import java.util.stream.Collectors;
 final class Wording {
     private Wording() {}
 
-    static String room(int id) {
-        return id == StationMap.AIRLOCK ? "Airlock" : "Room " + id;
+    static String capital(String word) {
+        return word.substring(0, 1).toUpperCase(Locale.ROOT) + word.substring(1);
+    }
+
+    static String room(StationMap map, int id) {
+        return id == StationMap.AIRLOCK ? "Airlock" : "Room " + map.rooms().get(id).label();
     }
 
     static String hazard(Hazard hazard) {
@@ -43,11 +47,11 @@ final class Wording {
             case Action.Ping() -> {
                 int n = after.pings().get(after.position());
                 yield "%s: sonar counts %d hazard%s within %d corridors.".formatted(
-                        room(after.position()), n, n == 1 ? "" : "s", after.config().pingRange());
+                        room(after.map(), after.position()), n, n == 1 ? "" : "s", after.config().pingRange());
             }
-            case Action.Scan(int id) -> room(id) + (after.scanned().get(id) ? ": scanned. It is flooded." : ": scanned. It is safe.");
-            case Action.Brace(int id) -> room(id) + ": braced. It is safe to enter.";
-            case Action.Move(int id) -> room(id) + ": " + reading(after.readings().get(id)) + "."
+            case Action.Scan(int id) -> room(after.map(), id) + (after.scanned().get(id) ? ": scanned. It is flooded." : ": scanned. It is safe.");
+            case Action.Brace(int id) -> room(after.map(), id) + ": braced. It is safe to enter.";
+            case Action.Move(int id) -> room(after.map(), id) + ": " + reading(after.readings().get(id)) + "."
                     + (after.collected().size() > before.collected().size() ? " Core recovered." : "")
                     + (after.braced().contains(id) && after.knownHazards().containsKey(id)
                             ? " The brace holds back " + aHazard(after.knownHazards().get(id)) + "." : "");
@@ -74,7 +78,7 @@ final class Wording {
     static String goal(PlayerView v) {
         int left = v.cores().size() - v.collected().size();
         return left == 0 ? "All cores aboard. Return to the airlock."
-                : "Collect " + left + " more (diamonds on the map), then return to the airlock.";
+                : "Collect " + left + " more core" + (left == 1 ? "" : "s") + ", then get back.";
     }
 
     static String endTitle(PlayerView v) {
@@ -88,8 +92,8 @@ final class Wording {
     static String endCause(PlayerView v) {
         return switch (v.status()) {
             case ESCAPED -> "The drone is back in the airlock with every core aboard.";
-            case DESTROYED -> room(v.position()) + " held " + aHazard(v.knownHazards().get(v.position())) + ".";
-            default -> "The drone went dark in " + (v.position() == 0 ? "the airlock" : "room " + v.position()) + ".";
+            case DESTROYED -> room(v.map(), v.position()) + " held " + aHazard(v.knownHazards().get(v.position())) + ".";
+            default -> "The drone went dark in " + v.map().name(v.position()) + ".";
         };
     }
 

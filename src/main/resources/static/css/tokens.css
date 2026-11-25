@@ -11,6 +11,11 @@
   --color-suspected: #e5b84f;
   --color-lamp: #ffd08a;
   --color-on-lamp: #221503;
+  --heat-0: color-mix(in oklab, var(--color-safe) 45%, var(--color-bg));
+  --heat-1: color-mix(in oklab, color-mix(in oklab, var(--color-safe), var(--color-suspected)) 38%, var(--color-bg));
+  --heat-2: color-mix(in oklab, var(--color-suspected) 34%, var(--color-bg));
+  --heat-3: color-mix(in oklab, var(--color-danger) 34%, var(--color-bg));
+  --heat-4: color-mix(in oklab, var(--color-danger) 58%, var(--color-bg));
 
   --font-display: "Saira Extra Condensed", "Arial Narrow", sans-serif;
   --font-body: "Atkinson Hyperlegible", Verdana, sans-serif;

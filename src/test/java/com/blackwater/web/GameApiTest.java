@@ -57,7 +57,7 @@ class GameApiTest {
         JsonNode game = json.readTree(r.getContentAsString());
         String got = mvc.perform(get(url(game))).andReturn().getResponse().getContentAsString();
         assertThat(json.readTree(got)).isEqualTo(game);
-        assertThat(game.get("power").asInt()).isEqualTo(18);
+        assertThat(game.get("power").asInt()).isEqualTo(17);
         assertThat(game.get("rooms")).hasSize(16);
         assertThat(fields(game.get("readings").get("0"))).containsExactlyInAnyOrder("pressure", "static", "vibration", "count");
         assertThat(ok("/api/games", "{}").get("id")).isNotEqualTo(game.get("id"));
@@ -101,7 +101,7 @@ class GameApiTest {
     void pingAndBraceSpendPower() throws Exception {
         JsonNode game = create(3);
         game = ok(url(game) + "/ping", null);
-        assertThat(game.get("power").asInt()).isEqualTo(18);
+        assertThat(game.get("power").asInt()).isEqualTo(16);
         assertThat(game.get("pings").has("0")).isTrue();
         Set<Integer> safe = new TreeSet<>(List.of(0));
         game.get("rooms").get(0).get("neighbours").forEach(n -> safe.add(n.asInt()));
@@ -111,7 +111,7 @@ class GameApiTest {
                 if (safe.contains(far.asInt())) continue;
                 ok(url(game) + "/move", "{\"room\":" + n + "}");
                 game = ok(url(game) + "/brace", "{\"room\":" + far + "}");
-                assertThat(game.get("power").asInt()).isEqualTo(12);
+                assertThat(game.get("power").asInt()).isEqualTo(10);
                 assertThat(game.get("braced").get(0).asInt()).isEqualTo(far.asInt());
                 return;
             }
@@ -185,7 +185,7 @@ class GameApiTest {
             assertThat(found).containsAll(fields(game.get("knownHazards")));
             game = ok(url(game) + "/agent-step", null).get("game");
         }
-        assertThat(game.get("knownHazards")).hasSize(5);
+        assertThat(game.get("knownHazards")).hasSize(6);
     }
 
     private void problem(MockHttpServletResponse r, int status) throws Exception {
@@ -205,6 +205,6 @@ class GameApiTest {
         }
         assertThat(succeeded).isEqualTo(1);
         JsonNode after = json.readTree(mvc.perform(get(url(game))).andReturn().getResponse().getContentAsString());
-        assertThat(after.get("power").asInt()).isEqualTo(18);
+        assertThat(after.get("power").asInt()).isEqualTo(16);
     }
 }

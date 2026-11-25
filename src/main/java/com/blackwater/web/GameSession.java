@@ -22,6 +22,9 @@ final class GameSession {
     private boolean pinged;
     private int step;
     private boolean aiHelped;
+    private boolean riskMap;
+    private Autoplay autoplay;
+    private Instant lastAutoStep = Instant.MIN;
     private String rival;
 
     GameSession(String id, long seed, GameEngine engine, GameState state, Tutorial tutorial, Instant now) {
@@ -40,6 +43,7 @@ final class GameSession {
 
     synchronized GameResponse apply(Action action) {
         PlayerView after = perform(action, "");
+        autoplay = null;
         aiReason = null;
         aiLayouts = null;
         return GameResponse.of(id, after, seed);
@@ -49,7 +53,7 @@ final class GameSession {
     synchronized AgentStepResponse agentStep(Agent agent) {
         PlayerView before = engine.view(state);
         if (before.status() != Status.ACTIVE) throw new IllegalActionException("The game is over.");
-        if (tutorial != null) throw new IllegalActionException("The AI is off during the tutorial.");
+        requireNoTutorial();
         aiHelped = true;
         Decision decision = agent.decide(before);
         PlayerView after = perform(decision.action(), "AI: ");
@@ -57,6 +61,35 @@ final class GameSession {
         aiReason = decision.explanation();
         aiLayouts = belief == null ? null : belief.layouts();
         return AgentStepResponse.of(decision, GameResponse.of(id, after, seed), belief);
+    }
+
+    synchronized void toggleRiskMap() {
+        requireNoTutorial();
+        riskMap = !riskMap;
+        if (riskMap && engine.view(state).status() == Status.ACTIVE) aiHelped = true;
+    }
+
+    /** Null pauses. The first step happens the next time the page is shown. */
+    synchronized void autoplay(Autoplay speed) {
+        requireNoTutorial();
+        autoplay = engine.view(state).status() == Status.ACTIVE ? speed : null;
+        lastAutoStep = Instant.MIN;
+    }
+
+    private void requireNoTutorial() {
+        if (tutorial != null) throw new IllegalActionException("The AI is off during the tutorial.");
+    }
+
+    /** Takes a step only if enough time has passed, so reloading the page cannot rush the AI. */
+    private void autoStep(Agent agent, Instant now) {
+        if (autoplay == null || now.isBefore(lastAutoStep.plus(autoplay.pause()))) return;
+        lastAutoStep = now;
+        PlayerView after = engine.view(state);
+        if (after.status() == Status.ACTIVE) {
+            agentStep(agent);
+            after = engine.view(state);
+        }
+        if (after.status() != Status.ACTIVE) autoplay = null;
     }
 
     private PlayerView perform(Action action, String prefix) {
@@ -127,22 +160,32 @@ final class GameSession {
     }
 
     /** The page to show. Messages and animations are shown once, so a refresh does not repeat them. */
-    synchronized PageState page() {
+    synchronized PageState page(Agent agent, Instant now) {
+        autoStep(agent, now);
         PlayerView v = engine.view(state);
         boolean over = v.status() != Status.ACTIVE;
         Tutorial.Step next = tutorial == null || over ? null : tutorial.steps().get(step);
         PageState page = new PageState(id, v, List.copyOf(journal), Set.copyOf(marks), message, aiReason, aiLayouts,
                 cameFrom, pinged, over ? seed : null, over && tutorial == null ? rival(v) : null,
                 tutorial != null, next, step + 1, tutorial == null ? 0 : tutorial.steps().size(),
-                over && tutorial != null ? tutorial.ending() : null);
+                over && tutorial != null ? tutorial.ending() : null,
+                riskMap && !over ? BeliefMap.of(v) : null, autoplay);
         message = null;
         cameFrom = null;
         pinged = false;
         return page;
     }
 
+    synchronized boolean resumable() {
+        return engine.view(state).status() == Status.ACTIVE;
+    }
+
     void touch(Instant now) {
         lastUsed = now;
+    }
+
+    Instant lastUsed() {
+        return lastUsed;
     }
 
     boolean idleSince(Instant cutoff) {

@@ -98,8 +98,8 @@ class GameEngineTest {
 
     @Test
     void illegalActionsAreRejectedWithoutChangingState() {
-        rejected(game(30), move(4), "not adjacent");
-        rejected(game(30), move(0), "not adjacent");
+        rejected(game(30), move(4), "not next to");
+        rejected(game(30), move(0), "not next to");
         rejected(game(30), move(99), "No such room");
         rejected(game(30), brace(-1), "No such room");
         rejected(game(30), brace(1), "known to be safe");
@@ -144,7 +144,7 @@ class GameEngineTest {
         rejected(s, move(6), "is flooded");
         rejected(s, new Action.Scan(6), "already scanned");
         rejected(s, new Action.Scan(0), "already entered");
-        rejected(s, new Action.Scan(7), "not adjacent");
+        rejected(s, new Action.Scan(7), "not next to");
         rejected(s, new Action.Ping(), "not part of this mode");
         rejected(s, brace(6), "not part of this mode");
         rejected(game(30), new Action.Scan(1), "not part of this mode");
@@ -185,7 +185,7 @@ class GameEngineTest {
             PlayerView v = walkBestTour(s);
             assertThat(v.status()).isEqualTo(Status.ESCAPED);
             assertThat(v.actions()).isEqualTo(expected);
-            assertThat(v.power()).isGreaterThanOrEqualTo(4);
+            assertThat(v.power()).isGreaterThanOrEqualTo(3);
         }
     }
 

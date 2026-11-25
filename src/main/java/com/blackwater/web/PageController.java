@@ -16,8 +16,8 @@ class PageController {
     }
 
     @GetMapping("/")
-    ResponseEntity<String> home() {
-        return html(HttpStatus.OK, HomePage.render("", ""));
+    ResponseEntity<String> home(@RequestParam(name = "run", defaultValue = "") String run) {
+        return html(HttpStatus.OK, HomePage.render("", "", games.resumable(run) ? run : null));
     }
 
     @PostMapping("/play")
@@ -28,9 +28,9 @@ class PageController {
         try {
             return redirect("/play/" + games.create(text.isEmpty() ? null : Long.valueOf(text), rules).id());
         } catch (NumberFormatException | BadRequestException e) {
-            return html(HttpStatus.BAD_REQUEST, HomePage.render("Use a whole number from 0 to " + GameService.MAX_SEED + ", or leave it empty.", seed));
+            return html(HttpStatus.BAD_REQUEST, HomePage.render("Use a whole number from 0 to " + GameService.MAX_SEED + ", or leave it empty.", seed, null));
         } catch (TooManyGamesException e) {
-            return html(HttpStatus.SERVICE_UNAVAILABLE, HomePage.render(e.getMessage(), seed));
+            return html(HttpStatus.SERVICE_UNAVAILABLE, HomePage.render(e.getMessage(), seed, null));
         }
     }
 
@@ -39,7 +39,7 @@ class PageController {
         try {
             return redirect("/play/" + games.createTutorial(GameService.rules(mode)).id());
         } catch (TooManyGamesException e) {
-            return html(HttpStatus.SERVICE_UNAVAILABLE, HomePage.render(e.getMessage(), ""));
+            return html(HttpStatus.SERVICE_UNAVAILABLE, HomePage.render(e.getMessage(), "", null));
         }
     }
 
@@ -74,6 +74,16 @@ class PageController {
         return act(id, "#board", () -> games.apply(id, new Action.Ping()));
     }
 
+    @PostMapping("/play/{id}/risks")
+    ResponseEntity<String> risks(@PathVariable("id") String id) {
+        return act(id, "", () -> games.toggleRiskMap(id));
+    }
+
+    @PostMapping("/play/{id}/autoplay")
+    ResponseEntity<String> autoplay(@PathVariable("id") String id, @RequestParam("speed") String speed) {
+        return act(id, "", () -> games.autoplay(id, Autoplay.of(speed).orElse(null)));
+    }
+
     @PostMapping("/play/{id}/agent")
     ResponseEntity<String> agent(@PathVariable("id") String id) {
         return act(id, "", () -> games.agentStep(id));
@@ -90,7 +100,7 @@ class PageController {
 
     @ExceptionHandler(GameNotFoundException.class)
     ResponseEntity<String> missing() {
-        return html(HttpStatus.NOT_FOUND, HomePage.render("That run has expired or the server was restarted. Start a new one.", ""));
+        return html(HttpStatus.NOT_FOUND, HomePage.render("That run has expired or the server was restarted. Start a new one.", "", null));
     }
 
     private static ResponseEntity<String> html(HttpStatus status, String body) {

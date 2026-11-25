@@ -55,6 +55,7 @@ class GameService {
 
     private GameResponse store(long seed, GameState state, Tutorial tutorial) {
         removeIdle();
+        if (games.size() >= maxGames) dropStalest();
         if (games.size() >= maxGames) throw new TooManyGamesException();
         String id = UUID.randomUUID().toString();
         GameSession session = new GameSession(id, seed, engine, state, tutorial, clock.instant());
@@ -75,11 +76,25 @@ class GameService {
     }
 
     PageState page(String id) {
-        return find(id).page();
+        return find(id).page(agent, clock.instant());
     }
 
     void toggleMark(String id, int room) {
         find(id).toggleMark(room);
+    }
+
+    void toggleRiskMap(String id) {
+        find(id).toggleRiskMap();
+    }
+
+    void autoplay(String id, Autoplay speed) {
+        find(id).autoplay(speed);
+    }
+
+    /** True if the run exists and is not over. */
+    boolean resumable(String id) {
+        GameSession session = games.get(id);
+        return session != null && !session.idleSince(cutoff()) && session.resumable();
     }
 
     void say(String id, String message) {
@@ -97,6 +112,14 @@ class GameService {
     void removeIdle() {
         Instant cutoff = cutoff();
         games.values().removeIf(session -> session.idleSince(cutoff));
+    }
+
+    /** When full, makes room by dropping the longest-idle game, but never one used in the last ten minutes. */
+    private void dropStalest() {
+        Instant cutoff = clock.instant().minus(Duration.ofMinutes(10));
+        games.entrySet().stream().filter(e -> e.getValue().idleSince(cutoff))
+                .min(Comparator.comparing(e -> e.getValue().lastUsed()))
+                .ifPresent(e -> games.remove(e.getKey()));
     }
 
     int size() {

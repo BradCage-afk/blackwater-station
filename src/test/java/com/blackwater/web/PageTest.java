@@ -50,7 +50,7 @@ class PageTest {
         String url = start("8765432109876");
         String page = page(url);
         int steps = 0;
-        while (page.contains("AI step")) {
+        while (page.contains(">AI step<")) {
             assertThat(page(url + "?reveal=true")).isEqualTo(page(url));
             assertThat(page).doesNotContain("8765432109876");
             assertThat(count(page, "class=\"room danger")).isLessThanOrEqualTo(count(page, "class=\"crossbar\""));
@@ -69,8 +69,8 @@ class PageTest {
     void illegalActionsShowTheReasonOnce() throws Exception {
         String url = start("5");
         send(url + "/move", "room", "0");
-        assertThat(page(url)).contains("Room 0 is not adjacent.");
-        assertThat(page(url)).doesNotContain("not adjacent").contains("<dd>20</dd>");
+        assertThat(page(url)).contains("You are not next to the airlock.");
+        assertThat(page(url)).doesNotContain("not next to").contains("<strong>18</strong>");
         send(url + "/mark", "room", "0");
         assertThat(page(url)).contains("Only unknown rooms can be marked.");
     }
@@ -78,14 +78,14 @@ class PageTest {
     @Test
     void marksToggleAndPingAnimatesOnce() throws Exception {
         String url = start("5");
-        Matcher free = Pattern.compile("value=\"(\\d+)\"[^>]*aria-label=\"Room \\d+, unknown").matcher(page(url));
+        Matcher free = Pattern.compile("value=\"(\\d+)\"[^>]*aria-label=\"Room [A-D][1-4], unknown").matcher(page(url));
         assertThat(free.find()).isTrue();
         send(url + "/mark", "room", free.group(1));
         assertThat(count(page(url), "room suspected")).isEqualTo(1);
         send(url + "/mark", "room", free.group(1));
         assertThat(count(page(url), "room suspected")).isZero();
         send(url + "/ping", null, null);
-        assertThat(page(url)).contains("sonar-ring", "<dd>18</dd>");
+        assertThat(page(url)).contains("sonar-ring", "<strong>16</strong>");
         assertThat(page(url)).doesNotContain("sonar-ring");
     }
 
@@ -94,13 +94,13 @@ class PageTest {
         for (int seed = 0; seed < 15; seed++) {
             String url = send("/play", "seed", "" + seed).getHeader("Location");
             String page = page(url);
-            while (page.contains("AI step")) {
+            while (page.contains(">AI step<")) {
                 assertThat(count(page, "class=\"room danger")).isLessThanOrEqualTo(count(page, "It is flooded"));
                 send(url + "/agent", null, null);
                 page = page(url);
             }
             assertThat(page).contains("Alone, the AI");
-            assertThat(count(page(url + "?reveal=true"), "class=\"room danger")).isEqualTo(5);
+            assertThat(count(page(url + "?reveal=true"), "class=\"room danger")).isEqualTo(6);
         }
     }
 
@@ -108,7 +108,7 @@ class PageTest {
     void humanRunIsComparedWithTheAi() throws Exception {
         String url = send("/play", "seed", "4").getHeader("Location");
         String page = page(url);
-        while (page.contains("AI step")) {
+        while (page.contains(">AI step<")) {
             Matcher m = Pattern.compile("value=\"(\\d+)\"[^>]*adjacent\">").matcher(page);
             assertThat(m.find()).isTrue();
             send(url + "/move", "room", m.group(1));
@@ -131,6 +131,55 @@ class PageTest {
             }
             assertThat(page(url)).contains("Tutorial complete", "Play a real station").doesNotContain("Seed ");
         }
+    }
+
+    @Test
+    void scanSaysItIsOnAndExplainsWhenTooEarly() throws Exception {
+        String url = send("/tutorial", null, null).getHeader("Location");
+        assertThat(page(url + "?mode=scan")).contains("Not yet, that comes later.").doesNotContain("Scan is on");
+        assertThat(count(page(url + "?mode=scan"), "class=\"spot\"[^>]*adjacent\">")).isEqualTo(2);
+        send(url + "/move", "room", "2");
+        assertThat(page(url + "?mode=scan")).contains("Scan is on. Now click room A2 on the map.", "choosing");
+        assertThat(page(url)).contains("Press Scan").doesNotContain("Scan is on");
+    }
+
+    @Test
+    void riskMapShowsOnlyUnknownRoomsAndCountsAsHelp() throws Exception {
+        String url = send("/play", "seed", "4").getHeader("Location");
+        assertThat(count(page(url), "class=\"risk\"")).isZero();
+        send(url + "/risks", null, null);
+        assertThat(count(page(url), "class=\"risk\"")).isEqualTo(count(page(url), "class=\"room unknown")).isEqualTo(9);
+        for (int i = 0; i < 40 && page(url).contains(">AI step<"); i++) {
+            Matcher m = Pattern.compile("value=\"(\\d+)\"[^>]*adjacent[^>]*\">").matcher(page(url));
+            assertThat(m.find()).isTrue();
+            send(url + "/move", "room", m.group(1));
+        }
+        assertThat(page(url)).contains("Alone, the AI").doesNotContain("class=\"risk\"");
+    }
+
+    @Test
+    void autoplayPagesRefreshAndActionsPauseIt() throws Exception {
+        String url = send("/play", "seed", "4").getHeader("Location");
+        assertThat(page(url)).doesNotContain("http-equiv=\"refresh\"");
+        send(url + "/autoplay", "speed", "slow");
+        String first = page(url);
+        assertThat(first).contains("content=\"4;url=" + url + "\"", "Pause", "<strong>16</strong>");
+        assertThat(count(first, "class=\"spot\"[^>]* disabled")).isEqualTo(16);
+        assertThat(page(url)).contains("<strong>16</strong>");
+        send(url + "/autoplay", "speed", "off");
+        assertThat(page(url)).doesNotContain("http-equiv=\"refresh\"").contains(">AI step<");
+        String tutorial = send("/tutorial", null, null).getHeader("Location");
+        send(tutorial + "/autoplay", "speed", "fast");
+        assertThat(page(tutorial)).contains("AI is off").doesNotContain("http-equiv=\"refresh\"");
+    }
+
+    @Test
+    void leavingOffersToResume() throws Exception {
+        String url = start("5");
+        assertThat(page(url)).contains("href=\"/?run=" + url.substring(6) + "\"");
+        assertThat(page("/?run=" + url.substring(6))).contains("Resume your run", "href=\"" + url + "\"");
+        assertThat(page("/?run=%22%3E%3Cb%3E")).doesNotContain("Resume your run", "<b>");
+        assertThat(page("/")).doesNotContain("Resume your run");
     }
 
     @Test

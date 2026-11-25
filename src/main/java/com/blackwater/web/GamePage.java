@@ -10,13 +10,17 @@ final class GamePage {
     private final Mode mode;
     private final boolean live;
     private final boolean reveal;
+    /** A tutorial player chose an action before its step, so Move stays on and the page says why. */
+    private final boolean tooEarly;
 
     private GamePage(PageState page, Mode mode, boolean reveal) {
         this.page = page;
         this.v = page.view();
         this.live = v.status() == Status.ACTIVE;
         this.reveal = reveal && !live;
-        this.mode = live && mode.belongsTo(v.config().rules()) ? mode : Mode.MOVE;
+        boolean usable = live && mode.belongsTo(v.config().rules());
+        this.tooEarly = usable && mode != Mode.MOVE && page.step() != null && !page.step().action().equals(mode.path());
+        this.mode = usable && !tooEarly ? mode : Mode.MOVE;
     }
 
     static String render(PageState page, Mode mode, boolean reveal) {
@@ -29,25 +33,40 @@ final class GamePage {
                 + "<div class=\"side\">\n" + status() + TABS
                 + "<div class=\"panel play\">\n" + (live ? lesson() + briefing() + ai() + actions(map) : ending() + ai()) + "</div>\n"
                 + "<div class=\"panel journal\">\n" + journal() + "</div>\n"
-                + "<div class=\"panel help guide\">\n" + Html.guide(v.config().rules()) + "<p><a class=\"quiet\" href=\"/\">Leave this run</a></p></div>\n"
-                + "</div>\n</main>\n");
+                + "<div class=\"panel help guide\">\n" + Html.guide(v.config().rules()) + "</div>\n"
+                + "</div>\n</main>\n", page.autoplay() == null ? ""
+                : "<meta http-equiv=\"refresh\" content=\"%d;url=/play/%s\">\n".formatted(page.autoplay().seconds(), page.id()));
     }
 
     private String status() {
+        String cores = v.cores().stream().map(c -> "<svg viewBox=\"0 0 24 24\"><path class=\"core" + (v.collected().contains(c) ? "" : " taken")
+                + "\" d=\"M12 3 L21 12 L12 21 L3 12 Z\"/></svg>").sorted().collect(Collectors.joining());
+        String leave = page.tutorial() && live ? "Leave tutorial" : "Leave";
         return """
-                <dl class="status">
-                <div class="power"><dt>Power</dt><dd>%d</dd></div>
-                <div><dt>Cores</dt><dd>%d of %d</dd></div>
-                <div><dt>Actions</dt><dd>%d</dd></div>
-                </dl>
-                """.formatted(v.power(), v.collected().size(), v.cores().size(), v.actions());
+                <header class="status">
+                <div class="power%s"><span class="name">Power</span><strong>%d</strong></div>
+                <div><span class="name">Cores</span><span class="cores" role="img" aria-label="%d of %d">%s</span></div>
+                <a class="button leave" href="/?run=%s">%s</a>
+                <div class="charge" aria-hidden="true">%s</div>
+                </header>
+                """.formatted(v.power() <= 4 ? " low" : "", v.power(), v.collected().size(), v.cores().size(), cores,
+                page.id(), leave, "<i class=\"lit\"></i>".repeat(v.power()) + "<i></i>".repeat(v.config().power() - v.power()));
     }
 
     private String lesson() {
         Tutorial.Step step = page.step();
         if (step == null) return "";
-        return "<section class=\"lesson\" role=\"status\"><p class=\"odds\">Tutorial, step %d of %d</p><p>%s</p><p class=\"todo\">%s</p></section>\n"
-                .formatted(page.stepNumber(), page.stepCount(), step.happened(), step.todo());
+        return "<section class=\"lesson\" role=\"status\"><p class=\"odds\">Tutorial, step %d of %d</p><progress aria-hidden=\"true\" value=\"%d\" max=\"%d\"></progress><p>%s</p><p class=\"todo\">%s</p></section>\n"
+                .formatted(page.stepNumber(), page.stepCount(), page.stepNumber() - 1, page.stepCount(), step.happened(), todo(step));
+    }
+
+    private String todo(Tutorial.Step step) {
+        if (mode != Mode.MOVE) return name(mode) + " is on. Now click " + v.map().name(step.room()) + " on the map.";
+        return (tooEarly ? "Not yet, that comes later. " : "") + step.todo();
+    }
+
+    private static String name(Mode mode) {
+        return Wording.capital(mode.path());
     }
 
     /** Highlights the button the tutorial wants next, until its mode is on. */
@@ -72,20 +91,40 @@ final class GamePage {
         GameConfig c = v.config();
         boolean canPing = !v.pings().containsKey(v.position()) && v.power() >= c.pingCost();
         boolean normal = c.rules() == Ruleset.NORMAL;
-        return "<div class=\"buttons\">\n" + modeLink(Mode.MOVE, "Move", "Go to a connected room", c.moveCost(), "")
+        return (page.tutorial() || page.autoplay() != null ? "" : latest() + (mode == Mode.MOVE && v.actions() > 1 ? "" : "<p class=\"hint" + (mode == Mode.MOVE ? "" : " on") + "\" role=\"status\">" + hint(map) + "</p>\n"))
+                + (page.autoplay() != null ? assistant() : "<div class=\"buttons\">\n" + modeLink(Mode.MOVE, "Move", "Go to a connected room", c.moveCost(), "")
                 + (normal ? modeLink(Mode.SCAN, "Scan", "Is a connected room flooded?", c.scanCost(), "s")
-                : post("ping", guide("ping"), "accesskey=\"p\"" + (canPing ? "" : " disabled"), label("Ping", "Count hazards within " + c.pingRange() + " corridors", c.pingCost()))
-                + modeLink(Mode.BRACE, "Brace", "Make an unknown room safe to enter", c.braceCost(), "b")
+                : post("ping", guide("ping"), "accesskey=\"p\"" + (canPing ? "" : " disabled"), label("Ping", "Count hazards nearby", c.pingCost()))
+                + modeLink(Mode.BRACE, "Brace", "Make a room safe to enter", c.braceCost(), "b")
                 + modeLink(Mode.MARK, "Mark", "Note a room you suspect", 0, "m")) + "</div>\n"
-                + (page.tutorial() ? "" : post("agent", "ai-step", "accesskey=\"a\"" + (page.aiReason() == null ? "" : " autofocus"),
-                        "<span>AI step <small>Let the AI choose and explain one action</small></span>"))
-                + (page.tutorial() ? "" : "<p class=\"hint\">" + hint(map) + "</p>\n")
+                + (page.tutorial() ? "" : assistant()))
                 + (page.message() == null ? "" : "<p class=\"error\" role=\"alert\">" + Html.escape(page.message()) + "</p>\n");
+    }
+
+    private String assistant() {
+        boolean playing = page.autoplay() != null;
+        String speeds = Arrays.stream(Autoplay.values()).map(a -> "<button name=\"speed\" value=\"%s\" aria-pressed=\"%s\">%s</button>"
+                .formatted(a.path(), a == page.autoplay(), Wording.capital(a.path()))).collect(Collectors.joining());
+        return "<section class=\"assistant\" aria-label=\"AI tools\">\n<div class=\"tools\">\n"
+                + (playing ? "" : post("agent", "", "accesskey=\"a\"" + (page.aiReason() == null ? "" : " autofocus"), "AI step"))
+                + "<form method=\"post\" action=\"/play/%s/autoplay\"><button class=\"%s\" name=\"speed\" value=\"%s\">%s</button></form>\n"
+                .formatted(page.id(), playing ? "primary" : "", playing ? "off" : "normal", playing ? "Pause" : "Autoplay")
+                + post("risks", "", "aria-pressed=\"" + (page.risks() != null) + "\"", "Risk map") + "</div>\n"
+                + (playing ? "<form class=\"speeds\" method=\"post\" action=\"/play/" + page.id() + "/autoplay\" aria-label=\"Speed\">" + speeds + "</form>\n" : "")
+                + (page.risks() == null ? "" : "<p class=\"scale\"><span>Safe</span><i class=\"heat-0\"></i><i class=\"heat-1\"></i><i class=\"heat-2\"></i><i class=\"heat-3\"></i><i class=\"heat-4\"></i><span>Deadly</span></p>\n")
+                + "</section>\n";
+    }
+
+    /** What the last scan, ping or brace did. Moves are already explained by the clue. */
+    private String latest() {
+        PageState.Entry last = page.journal().get(0);
+        boolean moved = last.power() == v.config().moveCost();
+        return last.power() == 0 || moved || page.aiReason() != null ? "" : "<p class=\"latest\" role=\"status\">" + last.text() + "</p>\n";
     }
 
     private String modeLink(Mode target, String name, String help, int cost, String key) {
         return "<a class=\"button" + guide(target.path()) + "\" href=\"/play/%s?mode=%s#board\"%s%s>%s</a>\n".formatted(page.id(), target.path(),
-                mode == target ? " aria-current=\"true\"" : "", key.isEmpty() ? "" : " accesskey=\"" + key + "\"", label(name, help, cost));
+                mode == target ? " aria-current=\"true\"" : "", key.isEmpty() ? "" : " accesskey=\"" + key + "\"", label(mode == target && target != Mode.MOVE ? name + " is on" : name, help, cost));
     }
 
     private static String label(String name, String help, int cost) {
@@ -100,10 +139,10 @@ final class GamePage {
         GameConfig c = v.config();
         return switch (mode) {
             case SCAN -> v.power() < c.scanCost() ? "Scanning needs " + c.scanCost() + " power. Press Move to go on."
-                    : map.anyAllowed() ? "Click a connected dashed room to scan it." : "No connected room needs scanning. Press Move to go on.";
-            case MARK -> "Marking: click any unknown room to add or remove a ?. It is only a note to yourself. Press Move to go on.";
+                    : map.anyAllowed() ? "Scan is on. Click a highlighted room to check it." : "No connected room needs scanning. Press Move to go on.";
+            case MARK -> "Mark is on. Click any unknown room to add or remove a ?. It is only a note to yourself. Press Move to go on.";
             case BRACE -> v.power() < c.braceCost() ? "Bracing needs " + c.braceCost() + " power. Press Move to go on."
-                    : map.anyAllowed() ? "Bracing: click a connected dashed room. You can then enter it safely."
+                    : map.anyAllowed() ? "Brace is on. Click a highlighted room. You can then enter it safely."
                     : "No connected room needs bracing. Press Move to go on.";
             case MOVE -> "Click a thick-outlined room to move."
                     + (c.rules() == Ruleset.NORMAL ? "" : v.pings().containsKey(v.position()) ? " You have already pinged here."
@@ -125,7 +164,7 @@ final class GamePage {
         String hazards = reveal ? "<p class=\"odds\">Every hazard is now on the map.</p>"
                 : "<p><a href=\"/play/" + page.id() + "?reveal=true\">Show the hazards</a> <span class=\"odds\">(spoils a retry)</span></p>";
         return """
-                <section class="ending" role="status">
+                <section class="ending %s" role="status">
                 <h2>%s</h2>
                 <p>%s</p>
                 <p class="rival">%s</p>
@@ -134,7 +173,7 @@ final class GamePage {
                 <form method="post" action="/play"><input type="hidden" name="mode" value="%s"><button class="primary">New station</button>
                 <button name="seed" value="%d">Retry this station</button></form>
                 </section>
-                """.formatted(Wording.endTitle(v), Wording.endCause(v), page.rival(), hazards, page.seed(), rules, page.seed());
+                """.formatted(v.status() == Status.ESCAPED ? "win" : "loss", Wording.endTitle(v), Wording.endCause(v), page.rival(), hazards, page.seed(), rules, page.seed());
     }
 
     private String journal() {

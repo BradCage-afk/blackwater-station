@@ -15,9 +15,9 @@ Needs JDK 21; `./mvnw` fetches Maven.
 ## AI results, 1,000 stations each
 | | Normal | Expert |
 |---|---|---|
-| Logic AI | 100.0% | 99.1% |
-| Ignore clues, check every room | 54.3% | 28.9% |
-| Random moves | 0.2% | 0.2% |
+| Logic AI | 97.2% | 94.5% |
+| Ignore clues, check every room | 5.0% | 3.6% |
+| Random moves | 0.0% | 0.0% |
 
 ## API
 | Request | Body | Result |
@@ -41,3 +41,10 @@ Errors are problem documents with a readable `detail`: 400 bad input or illegal 
 - The server listens on 127.0.0.1 only. Games expire after 2 idle hours; restarting clears them.
 - Each action is a form post that redirects back, so refresh and the back button are safe.
 - Dark theme only. Fonts come from Google Fonts with local fallbacks.
+- Rooms are named by grid position (B3), so names never look like clue numbers. Ids stay internal, and the API uses them.
+- Autoplay uses a page refresh. The server takes at most one step per interval, so reloading cannot rush it.
+- Using the risk map, AI step or autoplay counts as help, so that run is not a race against the AI.
+
+## Deploy
+`render.yaml` and the `Dockerfile` run the game on Render. The `hosted` profile listens publicly on `$PORT`.
+Games live in memory, so a restart or sleep clears active runs.
