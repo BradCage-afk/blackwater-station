@@ -7,6 +7,21 @@ import org.springframework.web.util.HtmlUtils;
 final class Html {
     private Html() {}
 
+    /** Changes whenever the style sheets do, so browsers can keep them forever without going stale. */
+    private static final String VERSION = styleVersion();
+
+    private static String styleVersion() {
+        java.util.zip.CRC32 crc = new java.util.zip.CRC32();
+        for (String name : new String[]{"tokens", "main"}) {
+            try (var in = Html.class.getResourceAsStream("/static/css/" + name + ".css")) {
+                crc.update(in.readAllBytes());
+            } catch (java.io.IOException | NullPointerException e) {
+                throw new IllegalStateException("missing style sheet " + name, e);
+            }
+        }
+        return Long.toHexString(crc.getValue());
+    }
+
     static String escape(String text) {
         return HtmlUtils.htmlEscape(text);
     }
@@ -16,7 +31,7 @@ final class Html {
     }
 
     static String page(String body, String extraHead) {
-        return """
+        return ("""
                 <!doctype html>
                 <html lang="en">
                 <head>
@@ -27,12 +42,12 @@ final class Html {
                 <link rel="preconnect" href="https://fonts.googleapis.com">
                 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
                 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Saira+Extra+Condensed:wght@600&display=swap">
-                <link rel="stylesheet" href="/css/tokens.css">
-                <link rel="stylesheet" href="/css/main.css">
+                <link rel="stylesheet" href="/css/tokens.css?v=STYLE_VERSION">
+                <link rel="stylesheet" href="/css/main.css?v=STYLE_VERSION">
                 """ + extraHead + """
                 </head>
                 <body>
-                """ + SYMBOLS + body + "</body>\n</html>\n";
+                """).replace("STYLE_VERSION", VERSION) + SYMBOLS + body + "</body>\n</html>\n";
     }
 
     private static final String SYMBOLS = """

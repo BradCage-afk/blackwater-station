@@ -55,7 +55,7 @@ class PageTest {
             assertThat(page).doesNotContain("8765432109876");
             assertThat(count(page, "class=\"room danger")).isLessThanOrEqualTo(count(page, "class=\"crossbar\""));
             assertThat(count(page, "class=\"spot\"")).isEqualTo(16);
-            assertThat(send(url + "/agent", null, null).getStatus()).isEqualTo(303);
+            assertThat(send(url + "/agent", null, null).getStatus()).isEqualTo(200);
             page = page(url);
             assertThat(page).contains("class=\"ai\"");
             assertThat(++steps).isLessThan(30);
@@ -68,11 +68,9 @@ class PageTest {
     @Test
     void illegalActionsShowTheReasonOnce() throws Exception {
         String url = start("5");
-        send(url + "/move", "room", "0");
-        assertThat(page(url)).contains("You are not next to the airlock.");
+        assertThat(send(url + "/move", "room", "0").getContentAsString()).contains("You are not next to the airlock.");
         assertThat(page(url)).doesNotContain("not next to").contains("<strong>18</strong>");
-        send(url + "/mark", "room", "0");
-        assertThat(page(url)).contains("Only unknown rooms can be marked.");
+        assertThat(send(url + "/mark", "room", "0").getContentAsString()).contains("Only unknown rooms can be marked.");
     }
 
     @Test
@@ -84,8 +82,7 @@ class PageTest {
         assertThat(count(page(url), "room suspected")).isEqualTo(1);
         send(url + "/mark", "room", free.group(1));
         assertThat(count(page(url), "room suspected")).isZero();
-        send(url + "/ping", null, null);
-        assertThat(page(url)).contains("sonar-ring", "<strong>16</strong>");
+        assertThat(send(url + "/ping", null, null).getContentAsString()).contains("sonar-ring", "<strong>16</strong>");
         assertThat(page(url)).doesNotContain("sonar-ring");
     }
 
@@ -122,11 +119,9 @@ class PageTest {
         for (var rules : com.blackwater.engine.Ruleset.values()) {
             Tutorial tutorial = Tutorial.of(rules);
             String url = send("/tutorial", "mode", rules.name().toLowerCase()).getHeader("Location");
-            send(url + "/agent", null, null);
-            assertThat(page(url)).contains("AI is off");
+            assertThat(send(url + "/agent", null, null).getContentAsString()).contains("AI is off");
             for (Tutorial.Step step : tutorial.steps()) {
-                send(url + "/move", "room", "9");
-                assertThat(page(url)).contains("Not yet.", step.happened(), step.todo());
+                assertThat(send(url + "/move", "room", "9").getContentAsString()).contains("Not yet.", step.happened(), step.todo());
                 send(url + "/" + step.action(), step.room() == null ? null : "room", "" + step.room());
             }
             assertThat(page(url)).contains("Tutorial complete", "Play a real station").doesNotContain("Seed ");
@@ -169,8 +164,7 @@ class PageTest {
         send(url + "/autoplay", "speed", "off");
         assertThat(page(url)).doesNotContain("http-equiv=\"refresh\"").contains(">AI step<");
         String tutorial = send("/tutorial", null, null).getHeader("Location");
-        send(tutorial + "/autoplay", "speed", "fast");
-        assertThat(page(tutorial)).contains("AI is off").doesNotContain("http-equiv=\"refresh\"");
+        assertThat(send(tutorial + "/autoplay", "speed", "fast").getContentAsString()).contains("AI is off").doesNotContain("http-equiv=\"refresh\"");
     }
 
     @Test
@@ -180,6 +174,29 @@ class PageTest {
         assertThat(page("/?run=" + url.substring(6))).contains("Resume your run", "href=\"" + url + "\"");
         assertThat(page("/?run=%22%3E%3Cb%3E")).doesNotContain("Resume your run", "<b>");
         assertThat(page("/")).doesNotContain("Resume your run");
+    }
+
+    @Test
+    void actionsAnswerWithThePageAndIgnoreStaleClicks() throws Exception {
+        String url = start("5");
+        String first = page(url);
+        Matcher turn = Pattern.compile("name=\"turn\" value=\"(\\d+)\"").matcher(first);
+        assertThat(turn.find()).isTrue();
+        var ping = post(url + "/ping").param("turn", turn.group(1));
+        MockHttpServletResponse r = mvc.perform(ping).andReturn().getResponse();
+        assertThat(r.getStatus()).isEqualTo(200);
+        assertThat(r.getContentAsString()).contains("<strong>16</strong>", "sonar-ring");
+        r = mvc.perform(post(url + "/ping").param("turn", turn.group(1))).andReturn().getResponse();
+        assertThat(r.getContentAsString()).contains("<strong>16</strong>").doesNotContain("class=\"error\"", "sonar-ring");
+        assertThat(r.getContentAsString()).contains("name=\"turn\" value=\"" + (Integer.parseInt(turn.group(1)) + 1) + "\"");
+        assertThat(page(url)).containsPattern("main\\.css\\?v=[0-9a-f]+");
+    }
+
+    @Test
+    void styleSheetsAreCachedForAYear() throws Exception {
+        MockHttpServletResponse r = mvc.perform(get("/css/main.css")).andReturn().getResponse();
+        assertThat(r.getHeader("Cache-Control")).contains("max-age=31536000", "public");
+        assertThat(mvc.perform(get(start("5"))).andReturn().getResponse().getHeader("Cache-Control")).contains("no-store");
     }
 
     @Test

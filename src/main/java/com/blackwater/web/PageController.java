@@ -50,52 +50,63 @@ class PageController {
     }
 
     @PostMapping("/play/{id}/move")
-    ResponseEntity<String> move(@PathVariable("id") String id, @RequestParam("room") int room) {
-        return act(id, "#board", () -> games.apply(id, new Action.Move(room)));
+    ResponseEntity<String> move(@PathVariable("id") String id, @RequestParam("room") int room,
+                                  @RequestParam(name = "turn", required = false) Integer turn) {
+        return act(id, turn, Mode.MOVE, () -> games.apply(id, new Action.Move(room)));
     }
 
     @PostMapping("/play/{id}/scan")
-    ResponseEntity<String> scan(@PathVariable("id") String id, @RequestParam("room") int room) {
-        return act(id, "#board", () -> games.apply(id, new Action.Scan(room)));
+    ResponseEntity<String> scan(@PathVariable("id") String id, @RequestParam("room") int room,
+                                  @RequestParam(name = "turn", required = false) Integer turn) {
+        return act(id, turn, Mode.MOVE, () -> games.apply(id, new Action.Scan(room)));
     }
 
     @PostMapping("/play/{id}/brace")
-    ResponseEntity<String> brace(@PathVariable("id") String id, @RequestParam("room") int room) {
-        return act(id, "#board", () -> games.apply(id, new Action.Brace(room)));
+    ResponseEntity<String> brace(@PathVariable("id") String id, @RequestParam("room") int room,
+                                  @RequestParam(name = "turn", required = false) Integer turn) {
+        return act(id, turn, Mode.MOVE, () -> games.apply(id, new Action.Brace(room)));
     }
 
     @PostMapping("/play/{id}/mark")
-    ResponseEntity<String> mark(@PathVariable("id") String id, @RequestParam("room") int room) {
-        return act(id, "?mode=mark#board", () -> games.toggleMark(id, room));
+    ResponseEntity<String> mark(@PathVariable("id") String id, @RequestParam("room") int room,
+                                  @RequestParam(name = "turn", required = false) Integer turn) {
+        return act(id, turn, Mode.MARK, () -> games.toggleMark(id, room));
     }
 
     @PostMapping("/play/{id}/ping")
-    ResponseEntity<String> ping(@PathVariable("id") String id) {
-        return act(id, "#board", () -> games.apply(id, new Action.Ping()));
+    ResponseEntity<String> ping(@PathVariable("id") String id, @RequestParam(name = "turn", required = false) Integer turn) {
+        return act(id, turn, Mode.MOVE, () -> games.apply(id, new Action.Ping()));
     }
 
     @PostMapping("/play/{id}/risks")
-    ResponseEntity<String> risks(@PathVariable("id") String id) {
-        return act(id, "", () -> games.toggleRiskMap(id));
+    ResponseEntity<String> risks(@PathVariable("id") String id, @RequestParam(name = "turn", required = false) Integer turn) {
+        return act(id, turn, Mode.MOVE, () -> games.toggleRiskMap(id));
     }
 
     @PostMapping("/play/{id}/autoplay")
-    ResponseEntity<String> autoplay(@PathVariable("id") String id, @RequestParam("speed") String speed) {
-        return act(id, "", () -> games.autoplay(id, Autoplay.of(speed).orElse(null)));
+    ResponseEntity<String> autoplay(@PathVariable("id") String id, @RequestParam("speed") String speed,
+                                      @RequestParam(name = "turn", required = false) Integer turn) {
+        return act(id, turn, Mode.MOVE, () -> games.autoplay(id, Autoplay.of(speed).orElse(null)));
     }
 
     @PostMapping("/play/{id}/agent")
-    ResponseEntity<String> agent(@PathVariable("id") String id) {
-        return act(id, "", () -> games.agentStep(id));
+    ResponseEntity<String> agent(@PathVariable("id") String id, @RequestParam(name = "turn", required = false) Integer turn) {
+        return act(id, turn, Mode.MOVE, () -> games.agentStep(id));
     }
 
-    private ResponseEntity<String> act(String id, String suffix, Runnable action) {
-        try {
-            action.run();
-        } catch (IllegalActionException e) {
-            games.say(id, e.getMessage());
+    /**
+     * Applies an action and answers with the new page straight away, saving the round trip a redirect would cost.
+     * A click from an out-of-date page, such as a double click or a resubmitted form, only shows the current page.
+     */
+    private ResponseEntity<String> act(String id, Integer turn, Mode next, Runnable action) {
+        if (games.isCurrent(id, turn)) {
+            try {
+                action.run();
+            } catch (IllegalActionException e) {
+                games.say(id, e.getMessage());
+            }
         }
-        return redirect("/play/" + id + suffix);
+        return html(HttpStatus.OK, GamePage.render(games.page(id), next, false));
     }
 
     @ExceptionHandler(GameNotFoundException.class)

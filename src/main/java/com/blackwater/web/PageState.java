@@ -12,10 +12,10 @@ import java.util.*;
 record PageState(String id, PlayerView view, List<Entry> journal, Set<Integer> marks, String message,
                  String aiReason, Integer aiLayouts, Integer cameFrom, boolean pinged, Long seed,
                  String rival, boolean tutorial, Tutorial.Step step, int stepNumber, int stepCount, String lesson,
-                         BeliefMap risks, Autoplay autoplay) {
+                         BeliefMap risks, Autoplay autoplay, int version) {
     record Entry(String text, int power) {}
 
     static PageState picture(PlayerView view) {
-        return new PageState("", view, List.of(), Set.of(), null, null, null, null, false, null, null, false, null, 0, 0, null, null, null);
+        return new PageState("", view, List.of(), Set.of(), null, null, null, null, false, null, null, false, null, 0, 0, null, null, null, 0);
     }
 }
