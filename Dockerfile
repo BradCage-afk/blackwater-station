@@ -2,11 +2,18 @@
 FROM docker.io/library/maven:3.9-eclipse-temurin-21 AS build
 WORKDIR /app
 ENV MAVEN_OPTS="-Xmx512m"
+COPY .mvn/build-settings.xml ./
 COPY pom.xml ./
-# Fetch dependencies first, retrying in case the network blips. This layer is reused until pom.xml changes.
-RUN for try in 1 2 3; do mvn -B -ntp dependency:go-offline && break; echo "Retrying downloads"; sleep 10; done
 COPY src src
-RUN for try in 1 2 3; do mvn -B -ntp -e -DskipTests package && break; [ "$try" = 3 ] && exit 1; echo "Retrying build"; sleep 10; done
+# Tries Google's copies of Maven Central (Asia, then US), then Central itself, because shared
+# build machines are sometimes refused by Central with "429 Too Many Requests".
+RUN for mirror in https://maven-central-asia.storage-download.googleapis.com/maven2 \
+                  https://maven-central.storage-download.googleapis.com/maven2 \
+                  https://repo.maven.apache.org/maven2; do \
+      echo "Building with $mirror"; \
+      MAVEN_MIRROR=$mirror mvn -B -ntp -s build-settings.xml -DskipTests package && exit 0; \
+      sleep 5; \
+    done; exit 1
 RUN java -Djarmode=tools -jar target/blackwater-station-0.1.0.jar extract --destination out
 
 FROM docker.io/library/eclipse-temurin:21-jre
