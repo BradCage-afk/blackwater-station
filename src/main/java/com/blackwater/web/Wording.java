@@ -8,6 +8,10 @@ import java.util.stream.Collectors;
 final class Wording {
     private Wording() {}
 
+    static String capital(String word) {
+        return word.substring(0, 1).toUpperCase(Locale.ROOT) + word.substring(1);
+    }
+
     static String room(StationMap map, int id) {
         return id == StationMap.AIRLOCK ? "Airlock" : "Room " + map.rooms().get(id).label();
     }
@@ -74,7 +78,7 @@ final class Wording {
     static String goal(PlayerView v) {
         int left = v.cores().size() - v.collected().size();
         return left == 0 ? "All cores aboard. Return to the airlock."
-                : "Collect " + left + " more (diamonds on the map), then return to the airlock.";
+                : "Collect " + left + " more core" + (left == 1 ? "" : "s") + ", then get back.";
     }
 
     static String endTitle(PlayerView v) {

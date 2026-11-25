@@ -38,4 +38,21 @@ class GameServiceTest {
         clock.advance(121);
         assertThatCode(() -> games.create(3L)).doesNotThrowAnyException();
     }
+
+    @Test
+    void autoplayStepsOncePerInterval() {
+        String id = games.create(4L).id();
+        games.autoplay(id, Autoplay.NORMAL);
+        assertThat(games.page(id).view().actions()).isEqualTo(1);
+        assertThat(games.page(id).view().actions()).isEqualTo(1);
+        clock.now = clock.now.plusSeconds(2);
+        assertThat(games.page(id).view().actions()).isEqualTo(2);
+        PageState page = games.page(id);
+        for (int i = 0; i < 40 && page.autoplay() != null; i++) {
+            clock.now = clock.now.plusSeconds(2);
+            page = games.page(id);
+        }
+        assertThat(page.view().status()).isNotEqualTo(com.blackwater.engine.Status.ACTIVE);
+        assertThat(page.autoplay()).isNull();
+    }
 }

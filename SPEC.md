@@ -31,4 +31,4 @@ Java 21, Spring Boot 3.5, Maven, JUnit 5. No JavaScript, database or WebSockets.
 4. [x] Playable map
 5. [x] AI, 1,000-station simulation
 6. [x] Normal rules, tutorials, Beat the AI
-7. [ ] Risk heatmap, autoplay, final polish
+7. [x] Risk map, autoplay, Leave and Resume, polish

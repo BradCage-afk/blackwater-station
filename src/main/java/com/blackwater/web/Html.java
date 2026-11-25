@@ -12,6 +12,10 @@ final class Html {
     }
 
     static String page(String body) {
+        return page(body, "");
+    }
+
+    static String page(String body, String extraHead) {
         return """
                 <!doctype html>
                 <html lang="en">
@@ -25,6 +29,7 @@ final class Html {
                 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Saira+Extra+Condensed:wght@600&display=swap">
                 <link rel="stylesheet" href="/css/tokens.css">
                 <link rel="stylesheet" href="/css/main.css">
+                """ + extraHead + """
                 </head>
                 <body>
                 """ + SYMBOLS + body + "</body>\n</html>\n";

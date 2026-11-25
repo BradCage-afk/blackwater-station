@@ -40,14 +40,15 @@ Nothing casts a shadow.
 | Player | filled `lamp` node with soft lamp halo |
 | Log entry | journal line: room, readings in words, power spent; newest first |
 | Action buttons | Normal: Move, Scan. Expert: Move, Ping, Brace, Mark. Cost shown; disabled reason in text |
-| Status bar | power, cores, actions |
+| Status bar | power with a segmented charge (danger colour at 4 or less), cores, Leave |
 | Normal room | grid name above, flooded-neighbour count inside once visited |
 | Tutorial | lesson panel; dashed lamp ring on the target room, lamp outline on the target button |
 | Side tabs | Play, Journal, Help; CSS radio tabs, Play after every action |
 | Goal and senses | goal in bold; each reading explained without naming rooms |
 | Guide | on the home page and expandable during a run |
 | Ending panel | outcome, cause, seed, New station, Retry; hazards shown only on request |
-| Belief heatmap | `safe` to `suspected` to `danger` fill plus a percentage label |
+| Risk map | five `--heat-*` fills plus a percentage; unknown rooms only |
+| AI tools | AI step, Autoplay (Pause and speed while running), Risk map |
 
 ## Motion
 | Event | Token |

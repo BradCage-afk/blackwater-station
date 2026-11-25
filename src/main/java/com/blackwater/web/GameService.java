@@ -75,11 +75,25 @@ class GameService {
     }
 
     PageState page(String id) {
-        return find(id).page();
+        return find(id).page(agent, clock.instant());
     }
 
     void toggleMark(String id, int room) {
         find(id).toggleMark(room);
+    }
+
+    void toggleRiskMap(String id) {
+        find(id).toggleRiskMap();
+    }
+
+    void autoplay(String id, Autoplay speed) {
+        find(id).autoplay(speed);
+    }
+
+    /** True if the run exists and is not over. */
+    boolean resumable(String id) {
+        GameSession session = games.get(id);
+        return session != null && !session.idleSince(cutoff()) && session.resumable();
     }
 
     void say(String id, String message) {

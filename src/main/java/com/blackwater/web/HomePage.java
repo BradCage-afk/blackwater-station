@@ -7,14 +7,16 @@ final class HomePage {
 
     private HomePage() {}
 
-    static String render(String message, String seed) {
+    /** {@code run} is the id of a run that can be resumed, or null. */
+    static String render(String message, String seed, String run) {
+        String resume = run == null ? "" : "<a class=\"button primary\" href=\"/play/" + run + "\">Resume your run</a>\n";
         return Html.page("""
                 <main class="home">
                 <div class="pitch">
                 <h1>Blackwater Station</h1>
                 <p class="lead">Each room shows how many flooded rooms are next door. Grab 3 cores and get out before the power dies.</p>
                 <div class="starts">
-                <form method="post" action="/play"><button class="primary">Play</button></form>
+                %s<form method="post" action="/play"><button class="%s">%s</button></form>
                 <form method="post" action="/tutorial"><button>Tutorial, 8 quick moves</button></form>
                 </div>
                 <p id="home-message" class="error" role="alert">%s</p>
@@ -29,7 +31,7 @@ final class HomePage {
                 </div>
                 <div class="picture">%s</div>
                 </main>
-                """.formatted(Html.escape(message), Html.escape(seed), PICTURE));
+                """.formatted(resume, run == null ? "primary" : "", run == null ? "Play" : "New station", Html.escape(message), Html.escape(seed), PICTURE));
     }
 
     /** A fixed station at the start of a run, drawn by the same code as the game. */
