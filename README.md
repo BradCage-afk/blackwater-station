@@ -1,0 +1,43 @@
+# Blackwater Station
+
+Each room shows how many flooded rooms are next door. Grab 3 cores and get out before the power dies.
+
+An all-Java browser game with an AI that plays it and explains every move.
+Rules and roadmap: [SPEC.md](SPEC.md). UI rules: [DESIGN.md](DESIGN.md).
+
+## Run
+Needs JDK 21; `./mvnw` fetches Maven.
+
+    ./start.sh     # build, run in the background at http://localhost:8080
+    ./stop.sh
+    ./mvnw test
+
+## AI results, 1,000 stations each
+| | Normal | Expert |
+|---|---|---|
+| Logic AI | 100.0% | 99.1% |
+| Ignore clues, check every room | 54.3% | 28.9% |
+| Random moves | 0.2% | 0.2% |
+
+## API
+| Request | Body | Result |
+|---|---|---|
+| `POST /api/games` | `{"seed": 7, "mode": "normal"}`, both optional | 201, new game |
+| `GET /api/games/{id}` | | current view |
+| `POST /api/games/{id}/move` | `{"room": 3}` | new view |
+| `POST /api/games/{id}/scan` | `{"room": 3}` | Normal only |
+| `POST /api/games/{id}/ping` | | Expert only |
+| `POST /api/games/{id}/brace` | `{"room": 3}` | Expert only |
+| `POST /api/games/{id}/agent-step` | | one AI action, its reason, plan odds, belief map |
+
+Errors are problem documents with a readable `detail`: 400 bad input or illegal action,
+404 unknown or expired game, 503 server full. Seeds are 0 to 2^53-1.
+
+## Decisions
+- The blueprint is public, so exact inference is possible. Bracing does not silence a hazard.
+- `PlayerView` omits the seed, which determines the hazards. Live responses never include either.
+- After a run the page hides hazards until asked, so a retry is not spoiled.
+- The AI looks one action ahead over every layout that fits the clues. It takes only `PlayerView`.
+- The server listens on 127.0.0.1 only. Games expire after 2 idle hours; restarting clears them.
+- Each action is a form post that redirects back, so refresh and the back button are safe.
+- Dark theme only. Fonts come from Google Fonts with local fallbacks.

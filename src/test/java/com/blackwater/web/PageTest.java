@@ -1,0 +1,152 @@
+package com.blackwater.web;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+
+import java.util.regex.*;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.test.web.servlet.MockMvc;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+class PageTest {
+    @Autowired MockMvc mvc;
+
+    private MockHttpServletResponse send(String path, String name, String value) throws Exception {
+        var request = post(path);
+        if (name != null) request.param(name, value);
+        return mvc.perform(request).andReturn().getResponse();
+    }
+
+    private String start(String seed) throws Exception {
+        MockHttpServletResponse r = mvc.perform(post("/play").param("seed", seed).param("mode", "expert")).andReturn().getResponse();
+        assertThat(r.getStatus()).isEqualTo(303);
+        return r.getHeader("Location");
+    }
+
+    private String page(String path) throws Exception {
+        MockHttpServletResponse r = mvc.perform(get(path)).andReturn().getResponse();
+        assertThat(r.getStatus()).isEqualTo(200);
+        return r.getContentAsString();
+    }
+
+    private static int count(String text, String regex) {
+        return (int) Pattern.compile(regex).matcher(text).results().count();
+    }
+
+    @Test
+    void pagesContainNoJavaScript() throws Exception {
+        for (String page : new String[]{page("/"), page(start("7"))}) {
+            assertThat(page).doesNotContain("<script", "onclick", "javascript:");
+        }
+    }
+
+    @Test
+    void livePagesHideSeedAndHazardsThenRevealThem() throws Exception {
+        String url = start("8765432109876");
+        String page = page(url);
+        int steps = 0;
+        while (page.contains("AI step")) {
+            assertThat(page(url + "?reveal=true")).isEqualTo(page(url));
+            assertThat(page).doesNotContain("8765432109876");
+            assertThat(count(page, "class=\"room danger")).isLessThanOrEqualTo(count(page, "class=\"crossbar\""));
+            assertThat(count(page, "class=\"spot\"")).isEqualTo(16);
+            assertThat(send(url + "/agent", null, null).getStatus()).isEqualTo(303);
+            page = page(url);
+            assertThat(page).contains("class=\"ai\"");
+            assertThat(++steps).isLessThan(30);
+        }
+        assertThat(page).contains("8765432109876", "Retry this station");
+        assertThat(count(page, "class=\"room danger")).isLessThanOrEqualTo(count(page, "class=\"crossbar\""));
+        assertThat(count(page(url + "?reveal=true"), "class=\"room danger")).isEqualTo(6);
+    }
+
+    @Test
+    void illegalActionsShowTheReasonOnce() throws Exception {
+        String url = start("5");
+        send(url + "/move", "room", "0");
+        assertThat(page(url)).contains("Room 0 is not adjacent.");
+        assertThat(page(url)).doesNotContain("not adjacent").contains("<dd>20</dd>");
+        send(url + "/mark", "room", "0");
+        assertThat(page(url)).contains("Only unknown rooms can be marked.");
+    }
+
+    @Test
+    void marksToggleAndPingAnimatesOnce() throws Exception {
+        String url = start("5");
+        Matcher free = Pattern.compile("value=\"(\\d+)\"[^>]*aria-label=\"Room \\d+, unknown").matcher(page(url));
+        assertThat(free.find()).isTrue();
+        send(url + "/mark", "room", free.group(1));
+        assertThat(count(page(url), "room suspected")).isEqualTo(1);
+        send(url + "/mark", "room", free.group(1));
+        assertThat(count(page(url), "room suspected")).isZero();
+        send(url + "/ping", null, null);
+        assertThat(page(url)).contains("sonar-ring", "<dd>18</dd>");
+        assertThat(page(url)).doesNotContain("sonar-ring");
+    }
+
+    @Test
+    void normalGameHidesFloodedRoomsAndComparesWithTheAi() throws Exception {
+        for (int seed = 0; seed < 15; seed++) {
+            String url = send("/play", "seed", "" + seed).getHeader("Location");
+            String page = page(url);
+            while (page.contains("AI step")) {
+                assertThat(count(page, "class=\"room danger")).isLessThanOrEqualTo(count(page, "It is flooded"));
+                send(url + "/agent", null, null);
+                page = page(url);
+            }
+            assertThat(page).contains("Alone, the AI");
+            assertThat(count(page(url + "?reveal=true"), "class=\"room danger")).isEqualTo(5);
+        }
+    }
+
+    @Test
+    void humanRunIsComparedWithTheAi() throws Exception {
+        String url = send("/play", "seed", "4").getHeader("Location");
+        String page = page(url);
+        while (page.contains("AI step")) {
+            Matcher m = Pattern.compile("value=\"(\\d+)\"[^>]*adjacent\">").matcher(page);
+            assertThat(m.find()).isTrue();
+            send(url + "/move", "room", m.group(1));
+            page = page(url);
+        }
+        assertThat(page).containsPattern("The AI (finished|did not)");
+    }
+
+    @Test
+    void bothTutorialsCanBeFinishedByFollowingThem() throws Exception {
+        for (var rules : com.blackwater.engine.Ruleset.values()) {
+            Tutorial tutorial = Tutorial.of(rules);
+            String url = send("/tutorial", "mode", rules.name().toLowerCase()).getHeader("Location");
+            send(url + "/agent", null, null);
+            assertThat(page(url)).contains("AI is off");
+            for (Tutorial.Step step : tutorial.steps()) {
+                send(url + "/move", "room", "9");
+                assertThat(page(url)).contains("Not yet.", step.happened(), step.todo());
+                send(url + "/" + step.action(), step.room() == null ? null : "room", "" + step.room());
+            }
+            assertThat(page(url)).contains("Tutorial complete", "Play a real station").doesNotContain("Seed ");
+        }
+    }
+
+    @Test
+    void badSeedsAreExplainedAndEscaped() throws Exception {
+        MockHttpServletResponse r = send("/play", "seed", "\"><b>x");
+        assertThat(r.getStatus()).isEqualTo(400);
+        assertThat(r.getContentAsString()).contains("Use a whole number").doesNotContain("<b>x");
+        assertThat(send("/play", "seed", "-1").getStatus()).isEqualTo(400);
+        assertThat(send("/play", "seed", "").getStatus()).isEqualTo(303);
+    }
+
+    @Test
+    void missingGamesShowTheHomePage() throws Exception {
+        MockHttpServletResponse r = mvc.perform(get("/play/nope")).andReturn().getResponse();
+        assertThat(r.getStatus()).isEqualTo(404);
+        assertThat(r.getContentAsString()).contains("expired");
+        assertThat(send("/play/nope/ping", null, null).getStatus()).isEqualTo(404);
+    }
+}

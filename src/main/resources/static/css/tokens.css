@@ -1,0 +1,48 @@
+:root {
+  --color-bg: #071417;
+  --color-surface: #0f2226;
+  --color-surface-raised: #17313a;
+  --color-line: #66888d;
+  --color-text: #e3eeea;
+  --color-muted: #9db5b3;
+  --color-accent: #6fc7c0;
+  --color-danger: #ff7a66;
+  --color-safe: #8fd48a;
+  --color-suspected: #e5b84f;
+  --color-lamp: #ffd08a;
+  --color-on-lamp: #221503;
+
+  --font-display: "Saira Extra Condensed", "Arial Narrow", sans-serif;
+  --font-body: "Atkinson Hyperlegible", Verdana, sans-serif;
+  --text-sm: 0.875rem;
+  --text-md: 1rem;
+  --text-lg: 1.25rem;
+  --text-xl: 2rem;
+  --text-hero: clamp(3.5rem, 12vw, 8rem);
+
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 1rem;
+  --space-4: 1.5rem;
+  --space-5: 2.5rem;
+  --space-6: 4rem;
+  --radius-sm: 2px;
+  --radius-md: 6px;
+
+  --ease-drift: cubic-bezier(0.22, 0.8, 0.3, 1);
+  --time-press: 120ms;
+  --time-move: 320ms;
+  --time-reveal: 450ms;
+  --time-sonar: 900ms;
+  --time-ending: 700ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --time-press: 0ms;
+    --time-move: 0ms;
+    --time-reveal: 0ms;
+    --time-sonar: 0ms;
+    --time-ending: 0ms;
+  }
+}

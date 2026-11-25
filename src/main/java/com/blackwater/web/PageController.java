@@ -1,0 +1,104 @@
+package com.blackwater.web;
+
+import com.blackwater.engine.*;
+import java.net.URI;
+import org.springframework.http.*;
+import org.springframework.stereotype.Controller;
+import org.springframework.web.bind.annotation.*;
+
+/** The website. Every action is a form post that redirects back to the game page. */
+@Controller
+class PageController {
+    private final GameService games;
+
+    PageController(GameService games) {
+        this.games = games;
+    }
+
+    @GetMapping("/")
+    ResponseEntity<String> home() {
+        return html(HttpStatus.OK, HomePage.render("", ""));
+    }
+
+    @PostMapping("/play")
+    ResponseEntity<String> start(@RequestParam(name = "seed", defaultValue = "") String seed,
+                                 @RequestParam(name = "mode", defaultValue = "normal") String mode) {
+        String text = seed.strip();
+        Ruleset rules = GameService.rules(mode);
+        try {
+            return redirect("/play/" + games.create(text.isEmpty() ? null : Long.valueOf(text), rules).id());
+        } catch (NumberFormatException | BadRequestException e) {
+            return html(HttpStatus.BAD_REQUEST, HomePage.render("Use a whole number from 0 to " + GameService.MAX_SEED + ", or leave it empty.", seed));
+        } catch (TooManyGamesException e) {
+            return html(HttpStatus.SERVICE_UNAVAILABLE, HomePage.render(e.getMessage(), seed));
+        }
+    }
+
+    @PostMapping("/tutorial")
+    ResponseEntity<String> tutorial(@RequestParam(name = "mode", defaultValue = "normal") String mode) {
+        try {
+            return redirect("/play/" + games.createTutorial(GameService.rules(mode)).id());
+        } catch (TooManyGamesException e) {
+            return html(HttpStatus.SERVICE_UNAVAILABLE, HomePage.render(e.getMessage(), ""));
+        }
+    }
+
+    @GetMapping("/play/{id}")
+    ResponseEntity<String> play(@PathVariable("id") String id, @RequestParam(name = "mode", defaultValue = "move") String mode,
+                                @RequestParam(name = "reveal", defaultValue = "false") boolean reveal) {
+        return html(HttpStatus.OK, GamePage.render(games.page(id), Mode.of(mode), reveal));
+    }
+
+    @PostMapping("/play/{id}/move")
+    ResponseEntity<String> move(@PathVariable("id") String id, @RequestParam("room") int room) {
+        return act(id, "#board", () -> games.apply(id, new Action.Move(room)));
+    }
+
+    @PostMapping("/play/{id}/scan")
+    ResponseEntity<String> scan(@PathVariable("id") String id, @RequestParam("room") int room) {
+        return act(id, "#board", () -> games.apply(id, new Action.Scan(room)));
+    }
+
+    @PostMapping("/play/{id}/brace")
+    ResponseEntity<String> brace(@PathVariable("id") String id, @RequestParam("room") int room) {
+        return act(id, "#board", () -> games.apply(id, new Action.Brace(room)));
+    }
+
+    @PostMapping("/play/{id}/mark")
+    ResponseEntity<String> mark(@PathVariable("id") String id, @RequestParam("room") int room) {
+        return act(id, "?mode=mark#board", () -> games.toggleMark(id, room));
+    }
+
+    @PostMapping("/play/{id}/ping")
+    ResponseEntity<String> ping(@PathVariable("id") String id) {
+        return act(id, "#board", () -> games.apply(id, new Action.Ping()));
+    }
+
+    @PostMapping("/play/{id}/agent")
+    ResponseEntity<String> agent(@PathVariable("id") String id) {
+        return act(id, "", () -> games.agentStep(id));
+    }
+
+    private ResponseEntity<String> act(String id, String suffix, Runnable action) {
+        try {
+            action.run();
+        } catch (IllegalActionException e) {
+            games.say(id, e.getMessage());
+        }
+        return redirect("/play/" + id + suffix);
+    }
+
+    @ExceptionHandler(GameNotFoundException.class)
+    ResponseEntity<String> missing() {
+        return html(HttpStatus.NOT_FOUND, HomePage.render("That run has expired or the server was restarted. Start a new one.", ""));
+    }
+
+    private static ResponseEntity<String> html(HttpStatus status, String body) {
+        return ResponseEntity.status(status).contentType(new MediaType("text", "html", java.nio.charset.StandardCharsets.UTF_8))
+                .cacheControl(CacheControl.noStore()).body(body);
+    }
+
+    private static ResponseEntity<String> redirect(String to) {
+        return ResponseEntity.status(HttpStatus.SEE_OTHER).location(URI.create(to)).build();
+    }
+}

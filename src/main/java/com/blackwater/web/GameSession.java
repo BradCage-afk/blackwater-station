@@ -1,0 +1,151 @@
+package com.blackwater.web;
+
+import com.blackwater.agent.*;
+import com.blackwater.engine.*;
+import java.time.Instant;
+import java.util.*;
+
+/** One stored game and its page notes. Synchronized, so requests for the same game run one at a time. */
+final class GameSession {
+    private final String id;
+    private final long seed;
+    private final GameEngine engine;
+    private final GameState state;
+    private final Tutorial tutorial;
+    private final List<PageState.Entry> journal = new ArrayList<>();
+    private final Set<Integer> marks = new TreeSet<>();
+    private volatile Instant lastUsed;
+    private String message;
+    private String aiReason;
+    private Integer aiLayouts;
+    private Integer cameFrom;
+    private boolean pinged;
+    private int step;
+    private boolean aiHelped;
+    private String rival;
+
+    GameSession(String id, long seed, GameEngine engine, GameState state, Tutorial tutorial, Instant now) {
+        this.id = id;
+        this.seed = seed;
+        this.engine = engine;
+        this.state = state;
+        this.tutorial = tutorial;
+        this.lastUsed = now;
+        journal.add(new PageState.Entry("Start. The rooms next to the airlock and the core rooms are always safe.", 0));
+    }
+
+    synchronized GameResponse view() {
+        return GameResponse.of(id, engine.view(state), seed);
+    }
+
+    synchronized GameResponse apply(Action action) {
+        PlayerView after = perform(action, "");
+        aiReason = null;
+        aiLayouts = null;
+        return GameResponse.of(id, after, seed);
+    }
+
+    /** Deciding and acting happen under one lock, so the move always fits the state it was chosen for. */
+    synchronized AgentStepResponse agentStep(Agent agent) {
+        PlayerView before = engine.view(state);
+        if (before.status() != Status.ACTIVE) throw new IllegalActionException("The game is over.");
+        if (tutorial != null) throw new IllegalActionException("The AI is off during the tutorial.");
+        aiHelped = true;
+        Decision decision = agent.decide(before);
+        PlayerView after = perform(decision.action(), "AI: ");
+        BeliefMap belief = after.status() == Status.ACTIVE ? BeliefMap.of(after) : null;
+        aiReason = decision.explanation();
+        aiLayouts = belief == null ? null : belief.layouts();
+        return AgentStepResponse.of(decision, GameResponse.of(id, after, seed), belief);
+    }
+
+    private PlayerView perform(Action action, String prefix) {
+        checkTutorial(name(action), target(action));
+        PlayerView before = engine.view(state);
+        PlayerView after = engine.apply(state, action);
+        step++;
+        journal.add(0, new PageState.Entry(prefix + Wording.journal(before, after, action), before.power() - after.power()));
+        marks.removeAll(after.readings().keySet());
+        marks.removeAll(after.braced());
+        cameFrom = action instanceof Action.Move ? before.position() : null;
+        pinged = action instanceof Action.Ping;
+        message = null;
+        return after;
+    }
+
+    synchronized void toggleMark(int room) {
+        PlayerView v = engine.view(state);
+        if (v.status() != Status.ACTIVE) throw new IllegalActionException("The game is over.");
+        if (!v.map().contains(room) || v.readings().containsKey(room) || v.braced().contains(room)
+                || StationRules.knownSafe(v.map(), v.cores()).contains(room)) {
+            throw new IllegalActionException("Only unknown rooms can be marked.");
+        }
+        if (v.config().rules() != Ruleset.EXPERT) throw new IllegalActionException("That action is not part of this mode.");
+        checkTutorial("mark", room);
+        if (!marks.remove(room)) marks.add(room);
+        step++;
+        message = null;
+    }
+
+    private void checkTutorial(String action, Integer room) {
+        if (tutorial != null && step < tutorial.steps().size() && !tutorial.steps().get(step).matches(action, room)) {
+            throw new IllegalActionException("Not yet. " + tutorial.steps().get(step).todo());
+        }
+    }
+
+    private static String name(Action action) {
+        return switch (action) {
+            case Action.Move m -> "move";
+            case Action.Scan s -> "scan";
+            case Action.Brace b -> "brace";
+            case Action.Ping p -> "ping";
+        };
+    }
+
+    private static Integer target(Action action) {
+        return switch (action) {
+            case Action.Move m -> m.room();
+            case Action.Scan s -> s.room();
+            case Action.Brace b -> b.room();
+            case Action.Ping p -> null;
+        };
+    }
+
+    /** How the AI does alone on the same station. Worked out once, after the run has ended. */
+    private String rival(PlayerView mine) {
+        if (rival != null) return rival;
+        GameState fresh = engine.newGame(mine.config(), seed);
+        PlayerView ai = engine.view(fresh);
+        Agent agent = new LogicAgent();
+        while (ai.status() == Status.ACTIVE) ai = engine.apply(fresh, agent.decide(ai).action());
+        rival = Wording.rival(mine, ai, aiHelped);
+        return rival;
+    }
+
+    synchronized void say(String text) {
+        message = text;
+    }
+
+    /** The page to show. Messages and animations are shown once, so a refresh does not repeat them. */
+    synchronized PageState page() {
+        PlayerView v = engine.view(state);
+        boolean over = v.status() != Status.ACTIVE;
+        Tutorial.Step next = tutorial == null || over ? null : tutorial.steps().get(step);
+        PageState page = new PageState(id, v, List.copyOf(journal), Set.copyOf(marks), message, aiReason, aiLayouts,
+                cameFrom, pinged, over ? seed : null, over && tutorial == null ? rival(v) : null,
+                tutorial != null, next, step + 1, tutorial == null ? 0 : tutorial.steps().size(),
+                over && tutorial != null ? tutorial.ending() : null);
+        message = null;
+        cameFrom = null;
+        pinged = false;
+        return page;
+    }
+
+    void touch(Instant now) {
+        lastUsed = now;
+    }
+
+    boolean idleSince(Instant cutoff) {
+        return lastUsed.isBefore(cutoff);
+    }
+}
