@@ -184,6 +184,10 @@ final class GameSession {
         lastUsed = now;
     }
 
+    Instant lastUsed() {
+        return lastUsed;
+    }
+
     boolean idleSince(Instant cutoff) {
         return lastUsed.isBefore(cutoff);
     }

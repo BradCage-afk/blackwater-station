@@ -33,10 +33,13 @@ class GameServiceTest {
     @Test
     void fullServerRefusesNewGamesUntilOldOnesExpire() {
         games.create(1L);
-        games.create(2L);
+        String second = games.create(2L).id();
         assertThatThrownBy(() -> games.create(3L)).isInstanceOf(TooManyGamesException.class);
-        clock.advance(121);
+        clock.advance(11);
+        games.get(second);
         assertThatCode(() -> games.create(3L)).doesNotThrowAnyException();
+        assertThat(games.get(second).id()).isEqualTo(second);
+        assertThatThrownBy(() -> games.create(4L)).isInstanceOf(TooManyGamesException.class);
     }
 
     @Test

@@ -44,3 +44,7 @@ Errors are problem documents with a readable `detail`: 400 bad input or illegal 
 - Rooms are named by grid position (B3), so names never look like clue numbers. Ids stay internal, and the API uses them.
 - Autoplay uses a page refresh. The server takes at most one step per interval, so reloading cannot rush it.
 - Using the risk map, AI step or autoplay counts as help, so that run is not a race against the AI.
+
+## Deploy
+`render.yaml` and the `Dockerfile` run the game on Render. The `hosted` profile listens publicly on `$PORT`.
+Games live in memory, so a restart or sleep clears active runs.
