@@ -212,11 +212,12 @@ class PageTest {
     }
 
     @Test
-    void winningShowsTheVictoryLap() throws Exception {
+    void signatureAppearsOnlyOnTheHomePage() throws Exception {
         String url = send("/play", "seed", "4").getHeader("Location");
         String page = page(url);
         for (int i = 0; i < 40 && page.contains(">AI step<"); i++) page = send(url + "/agent", null, null).getContentAsString();
-        assertThat(page).contains("All cores out", "credit victory");
+        assertThat(page).contains("All cores out").doesNotContain("Anshuman", "credit-drone");
+        assertThat(page(start("6"))).doesNotContain("Anshuman");
     }
 
     @Test

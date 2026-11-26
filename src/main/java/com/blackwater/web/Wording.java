@@ -89,12 +89,100 @@ final class Wording {
         };
     }
 
-    static String endCause(PlayerView v) {
+    /** Why the run ended, in a few short sentences: what happened, what warned you, and what would have helped. */
+    static List<String> endCause(PlayerView v, Double lossRisk) {
         return switch (v.status()) {
-            case ESCAPED -> "The drone is back in the airlock with every core aboard.";
-            case DESTROYED -> room(v.map(), v.position()) + " held " + aHazard(v.knownHazards().get(v.position())) + ".";
-            default -> "The drone went dark in " + v.map().name(v.position()) + ".";
+            case ESCAPED -> List.of("The drone is back in the airlock with every core aboard.");
+            case DESTROYED -> lost(v, lossRisk);
+            default -> dark(v);
         };
+    }
+
+    private static List<String> lost(PlayerView v, Double risk) {
+        int here = v.position();
+        Hazard hazard = v.knownHazards().get(here);
+        String name = v.map().rooms().get(here).label();
+        List<String> lines = new ArrayList<>();
+        lines.add(switch (hazard) {
+            case BREACH -> name + " had a hull breach. Water flooded in and the drone went under.";
+            case LIVE_CABLE -> name + " had a live cable. The drone touched it and shorted out.";
+            case UNSTABLE_CHAMBER -> name + " was an unstable chamber. Its ceiling came down on the drone.";
+            case FLOODED -> name + " was flooded, and the drone sank.";
+        });
+        lines.add(warnings(v, here, hazard));
+        boolean normal = v.config().rules() == Ruleset.NORMAL;
+        String check = normal ? "Scanning it first (" + v.config().scanCost() + " power) would have shown the water."
+                : "Bracing it first (" + v.config().braceCost() + " power) would have let the drone pass safely.";
+        if (risk == null) {
+            lines.add(check);
+        } else if (risk > 1 - 1e-9) {
+            lines.add("In every station layout that fits your clues, " + name + " was deadly. " + (normal ? "Going around it was the only safe choice."
+                    : "Going around it, or bracing it first (" + v.config().braceCost() + " power), would have kept the drone safe."));
+        } else {
+            lines.add("From the clues you had, it was " + odds(risk) + " risk. " + check);
+        }
+        return lines;
+    }
+
+    /** Which of the rooms you visited next to the deadly one had warned about it. */
+    private static String warnings(PlayerView v, int room, Hazard hazard) {
+        List<String> warned = new ArrayList<>();
+        List<String> counts = new ArrayList<>();
+        for (int n : v.map().neighbours(room)) {
+            Percepts p = v.readings().get(n);
+            if (p == null || n == room) continue;
+            boolean felt = switch (hazard) {
+                case BREACH -> p.pressure();
+                case LIVE_CABLE -> p.electricStatic();
+                case UNSTABLE_CHAMBER -> p.vibration();
+                case FLOODED -> p.count() != null && p.count() > 0;
+            };
+            if (felt) {
+                warned.add(v.map().rooms().get(n).label());
+                if (p.count() != null) counts.add(String.valueOf(p.count()));
+            }
+        }
+        String sign = switch (hazard) {
+            case BREACH -> "pressure";
+            case LIVE_CABLE -> "static";
+            case UNSTABLE_CHAMBER -> "vibration";
+            case FLOODED -> "";
+        };
+        if (warned.isEmpty()) return "No room you had visited next to it gave a warning, so it was a blind step.";
+        String where = (warned.size() == 1 ? "Room " : "Rooms ") + joined(warned);
+        if (hazard == Hazard.FLOODED) {
+            return where + " showed " + joined(counts) + ", warning of flooding next door.";
+        }
+        return where + " had " + sign + ", warning of " + aHazard(hazard) + " next door.";
+    }
+
+    /** "a", "a and b", "a, b and c". */
+    private static String joined(List<String> items) {
+        if (items.size() == 1) return items.get(0);
+        return String.join(", ", items.subList(0, items.size() - 1)) + " and " + items.get(items.size() - 1);
+    }
+
+    private static String odds(double risk) {
+        long percent = Math.round(risk * 100);
+        if (percent >= 100) return "a more than 99%";
+        if (percent <= 0) return "a less than 1%";
+        return (percent == 8 || percent == 11 || percent == 18 || (percent >= 80 && percent < 90) ? "an " : "a ") + percent + "%";
+    }
+
+    private static List<String> dark(PlayerView v) {
+        GameConfig c = v.config();
+        int left = v.cores().size() - v.collected().size();
+        String where = v.position() == StationMap.AIRLOCK ? "in the airlock" : "in room " + v.map().rooms().get(v.position()).label();
+        String carried = left == 0 ? " with every core aboard, short of the airlock." : " with " + left + " core" + (left == 1 ? "" : "s") + " still to collect.";
+        List<String> spent = new ArrayList<>();
+        int moves = v.actions() - v.braced().size() - v.pings().size() - v.scanned().size();
+        spent.add(moves + " on moves");
+        if (!v.scanned().isEmpty()) spent.add(v.scanned().size() * c.scanCost() + " on scans");
+        if (!v.pings().isEmpty()) spent.add(v.pings().size() * c.pingCost() + " on pings");
+        if (!v.braced().isEmpty()) spent.add(v.braced().size() * c.braceCost() + " on braces");
+        String advice = spent.size() > 1 ? "Checks pay off only when the clues cannot decide, so save them for real guesses."
+                : "Every move costs 1, so plan a loop through the cores that ends at the airlock.";
+        return List.of("The drone ran out of power " + where + carried, "You spent " + String.join(", ", spent) + ". " + advice);
     }
 
     static String rival(PlayerView mine, PlayerView ai, boolean helped) {
