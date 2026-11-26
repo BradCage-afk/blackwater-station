@@ -41,6 +41,7 @@
   --time-sonar: 900ms;
   --time-ending: 700ms;
   --time-credit: 3.4s;
+  --time-intro: 2.8s;
   --time-hover: 2.6s;
   --time-rotor: 110ms;
   --time-blink: 1.6s;
@@ -54,6 +55,7 @@
     --time-sonar: 0ms;
     --time-ending: 0ms;
     --time-credit: 0ms;
+    --time-intro: 0ms;
     --time-hover: 0ms;
     --time-rotor: 0ms;
     --time-blink: 0ms;

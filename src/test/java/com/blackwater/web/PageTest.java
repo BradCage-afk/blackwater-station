@@ -203,7 +203,20 @@ class PageTest {
     void homePageCarriesTheSignature() throws Exception {
         String home = page("/");
         assertThat(home).contains("Made by</span> <strong>Anshuman</strong>", "class=\"credit-drone\" aria-hidden=\"true\"");
-        assertThat(home).doesNotContain("<script");
+        assertThat(home).doesNotContain("<script").contains("class=\"intro\"");
+        String back = mvc.perform(get("/").header("Referer", "http://localhost/play/x")).andReturn().getResponse().getContentAsString();
+        assertThat(back).contains("Anshuman").doesNotContain("class=\"intro\"");
+        String away = mvc.perform(get("/").header("Referer", "https://example.com/")).andReturn().getResponse().getContentAsString();
+        assertThat(away).contains("class=\"intro\"");
+        assertThat(mvc.perform(get("/").header("Referer", "::nonsense")).andReturn().getResponse().getStatus()).isEqualTo(200);
+    }
+
+    @Test
+    void winningShowsTheVictoryLap() throws Exception {
+        String url = send("/play", "seed", "4").getHeader("Location");
+        String page = page(url);
+        for (int i = 0; i < 40 && page.contains(">AI step<"); i++) page = send(url + "/agent", null, null).getContentAsString();
+        assertThat(page).contains("All cores out", "credit victory");
     }
 
     @Test

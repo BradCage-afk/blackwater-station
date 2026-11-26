@@ -41,42 +41,53 @@ button.quiet { background: none; border-color: transparent; color: var(--color-m
 /* Home */
 .home { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-5); align-items: center; max-width: 80rem; min-height: 100vh; margin: 0 auto; padding: var(--space-5) var(--space-4); }
 .home h1 { margin: 0 0 var(--space-4); font: 600 var(--text-hero)/0.88 var(--font-display); color: var(--color-lamp); }
-/* Signature: the drone sweeps along the line and its lamp writes it, then parks and hovers. */
-.credit { position: relative; display: inline-block; margin: var(--space-2) 0 var(--space-4); font: 600 calc(var(--text-xl) * 1.5)/1 var(--font-display); letter-spacing: 0.02em; white-space: nowrap; }
-.credit .made { color: var(--color-muted); font-size: 0.5em; vertical-align: 0.35em; letter-spacing: 0.08em; text-transform: uppercase; }
-.credit strong { color: var(--color-lamp); font-weight: 600; animation: credit-glow var(--time-credit) var(--ease-drift) both; }
-.credit-text { display: inline-block; animation: credit-write var(--time-credit) linear both; }
-.credit-drone { position: absolute; z-index: 1; width: 7rem; aspect-ratio: 80 / 72; pointer-events: none; animation: credit-fly var(--time-credit) both; }
-.credit-drone svg { display: block; width: 100%; height: 100%; overflow: visible; }
-.credit-drone .hover { animation: credit-bob var(--time-hover) ease-in-out var(--time-credit) infinite; }
-.credit-drone .arm { fill: none; stroke: var(--color-line); stroke-width: 3; stroke-linecap: round; }
-.credit-drone .body { fill: var(--color-surface-raised); stroke: var(--color-text); stroke-width: 2; }
-.credit-drone .lens { fill: var(--color-lamp); }
-.credit-drone .rotor { fill: var(--color-muted); opacity: 0.85; transform-box: fill-box; transform-origin: center; animation: credit-rotor var(--time-rotor) linear infinite; }
-.credit-drone .rotor + .rotor { animation-delay: calc(var(--time-rotor) / -2); }
-.credit-drone .nav { animation: credit-blink var(--time-blink) steps(1) infinite; }
-.credit-drone .port { fill: var(--color-danger); }
-.credit-drone .starboard { fill: var(--color-safe); animation-delay: calc(var(--time-blink) / -2); }
-.credit-drone .beam { animation: credit-beam var(--time-credit) both; }
-.beam-top { stop-color: var(--color-lamp); stop-opacity: 0.75; }
-.beam-end { stop-color: var(--color-lamp); stop-opacity: 0; }
-.credit-drone .ping { position: absolute; left: 50%; top: 22%; width: 0.6rem; aspect-ratio: 1; border: 2px solid var(--color-accent); border-radius: 50%; opacity: 0; translate: -50% -50%; animation: credit-ping calc(var(--time-credit) * 0.35) var(--ease-drift) calc(var(--time-credit) * 0.9) both; }
-/* The bright edge where the lamp is writing. */
-.credit::after { content: ""; position: absolute; top: -10%; bottom: -10%; width: 3px; background: var(--color-lamp); box-shadow: 0 0 12px 3px var(--color-lamp); opacity: 0; pointer-events: none; animation: credit-edge var(--time-credit) both; }
+/* Drone art, shared by the intro, the signature and the victory lap. */
+.drone-art { display: block; width: 100%; height: 100%; overflow: visible; }
+.drone-art .arm { fill: none; stroke: var(--color-line); stroke-width: 7; stroke-linecap: round; }
+.drone-art .disc { fill: var(--color-text); fill-opacity: 0.07; stroke: var(--color-text); stroke-opacity: 0.22; stroke-width: 1; }
+.drone-art .blades { fill: var(--color-text); opacity: 0.75; transform-box: fill-box; transform-origin: center; animation: drone-spin var(--time-rotor) linear infinite; }
+.drone-art .blades.reverse { animation-direction: reverse; }
+.drone-art .hub { fill: var(--color-surface-raised); stroke: var(--color-muted); stroke-width: 1.5; }
+.drone-art .body { fill: var(--color-surface-raised); stroke: var(--color-muted); stroke-width: 2; }
+.drone-art .canopy { fill: var(--color-bg); stroke: var(--color-accent); stroke-opacity: 0.7; stroke-width: 1.5; }
+.drone-art .lens { fill: var(--color-lamp); }
+.drone-art .nav { animation: drone-blink var(--time-blink) steps(1) infinite; }
+.drone-art .port { fill: var(--color-danger); }
+.drone-art .starboard { fill: var(--color-safe); animation-delay: calc(var(--time-blink) / -2); }
+.drone-art .tail { fill: var(--color-text); animation-duration: calc(var(--time-blink) / 2); }
+.drone-art .beam { opacity: 0; }
+.pool-in { stop-color: var(--color-lamp); stop-opacity: 0.5; }
+.pool-out { stop-color: var(--color-lamp); stop-opacity: 0; }
+.drone-art .hover { animation: drone-bob var(--time-hover) ease-in-out infinite; }
+@keyframes drone-spin { to { transform: rotate(360deg); } }
+@keyframes drone-blink { 50% { opacity: 0.2; } }
+@keyframes drone-bob { 50% { transform: translate(-1.5px, -3px) rotate(-2deg); } }
+
+/* Signature: the drone sweeps along the line and its lamp writes it, then parks, pings and hovers. */
+.credit { --wait: 0s; --park: 4.5rem; position: relative; display: inline-block; margin: var(--space-2) 0 var(--space-4); font: 600 calc(var(--text-xl) * 1.5)/1 var(--font-display); letter-spacing: 0.02em; white-space: nowrap; }
+.with-intro .credit { --wait: calc(var(--time-intro) * 0.8); }
+.credit .made { color: var(--color-muted); font-size: 0.5em; letter-spacing: 0.08em; text-transform: uppercase; vertical-align: 0.35em; }
+.credit strong { color: var(--color-lamp); font-weight: 600; animation: credit-glow var(--time-credit) var(--ease-drift) var(--wait) both; }
+.credit-text { display: inline-block; animation: credit-write var(--time-credit) linear var(--wait) both; }
+.credit-drone { position: absolute; z-index: 1; width: 6.5rem; aspect-ratio: 1; pointer-events: none; animation: credit-fly var(--time-credit) var(--wait) both; }
+.credit-drone .beam { animation: credit-beam var(--time-credit) var(--wait) both; }
+.credit-drone .ping { position: absolute; left: 50%; top: 50%; width: 0.8rem; aspect-ratio: 1; border: 2px solid var(--color-accent); border-radius: 50%; opacity: 0; translate: -50% -50%; animation: credit-ping calc(var(--time-credit) * 0.35) var(--ease-drift) calc(var(--wait) + var(--time-credit) * 0.9) both; }
+.credit::after { content: ""; position: absolute; top: -10%; bottom: -10%; width: 3px; background: var(--color-lamp); box-shadow: 0 0 12px 3px var(--color-lamp); opacity: 0; pointer-events: none; animation: credit-edge var(--time-credit) var(--wait) both; }
+.credit.victory { margin: var(--space-2) 0 0; font-size: var(--text-xl); --park: 3rem; }
+.credit.victory .credit-drone { width: 4rem; }
 @keyframes credit-edge {
   0%, 31% { left: 0%; opacity: 0; animation-timing-function: linear; }
-  33% { opacity: 1; }
-  77% { opacity: 1; }
+  33%, 77% { opacity: 1; }
   78% { left: 100%; opacity: 0.8; }
   84%, 100% { left: 100%; opacity: 0; }
 }
 @keyframes credit-fly {
-  0% { left: -55vw; top: -9rem; transform: translate(-50%, -88%) rotate(16deg); opacity: 0; animation-timing-function: cubic-bezier(0.2, 0.7, 0.3, 1); }
+  0% { left: -55vw; top: -6rem; transform: translate(-50%, -50%) rotate(18deg); opacity: 0; animation-timing-function: cubic-bezier(0.2, 0.7, 0.3, 1); }
   6% { opacity: 1; }
-  32% { left: 0%; top: 100%; transform: translate(-50%, -88%) rotate(9deg); animation-timing-function: linear; }
-  78% { left: 100%; top: 100%; transform: translate(-50%, -88%) rotate(9deg); animation-timing-function: ease-out; }
-  90% { left: calc(100% + var(--park, 4.25rem)); top: 70%; transform: translate(-50%, -88%) rotate(-7deg); animation-timing-function: ease-in-out; }
-  100% { left: calc(100% + var(--park, 4.25rem)); top: 88%; transform: translate(-50%, -88%) rotate(0deg); opacity: 1; }
+  32% { left: 0%; top: 50%; transform: translate(-50%, -50%) rotate(0deg); animation-timing-function: linear; }
+  78% { left: 100%; top: 50%; transform: translate(-50%, -50%) rotate(0deg); animation-timing-function: ease-out; }
+  90% { left: calc(100% + var(--park)); top: 35%; transform: translate(-50%, -50%) rotate(-14deg); animation-timing-function: ease-in-out; }
+  100% { left: calc(100% + var(--park)); top: 45%; transform: translate(-50%, -50%) rotate(-90deg); opacity: 1; }
 }
 @keyframes credit-write {
   0%, 32% { clip-path: inset(-20% 100% -20% -2%); }
@@ -85,7 +96,7 @@ button.quiet { background: none; border-color: transparent; color: var(--color-m
 @keyframes credit-beam {
   0%, 26% { opacity: 0; }
   32%, 78% { opacity: 1; }
-  86%, 100% { opacity: 0; }
+  92%, 100% { opacity: 0.35; }
 }
 @keyframes credit-glow {
   0%, 74% { text-shadow: none; }
@@ -93,9 +104,34 @@ button.quiet { background: none; border-color: transparent; color: var(--color-m
   100% { text-shadow: 0 0 0.25em color-mix(in oklab, var(--color-lamp) 45%, transparent); }
 }
 @keyframes credit-ping { from { opacity: 1; scale: 1; } to { opacity: 0; scale: 9; } }
-@keyframes credit-bob { 50% { transform: translateY(-4px) rotate(-1.5deg); } }
-@keyframes credit-rotor { 50% { transform: scaleX(0.15); } }
-@keyframes credit-blink { 50% { opacity: 0.2; } }
+
+/* Intro: lights out, the drone's lamp sweeps the station, then the power flickers back on. */
+@property --sx { syntax: "<length-percentage>"; inherits: true; initial-value: 110vw; }
+@property --sy { syntax: "<length-percentage>"; inherits: true; initial-value: 20vh; }
+.intro { position: fixed; inset: 0; z-index: 20; pointer-events: none; animation: intro-path var(--time-intro) both; }
+.intro .dark { position: absolute; inset: 0; background: var(--color-bg); opacity: 0.94; -webkit-mask-image: radial-gradient(circle min(26vmax, 17rem) at var(--sx) var(--sy), transparent 25%, #000 75%); mask-image: radial-gradient(circle min(26vmax, 17rem) at var(--sx) var(--sy), transparent 25%, #000 75%); animation: intro-lights var(--time-intro) both; }
+.intro-drone { position: absolute; left: var(--sx); top: var(--sy); width: 7rem; aspect-ratio: 1; translate: -50% -50%; animation: intro-heading var(--time-intro) both; }
+.intro-drone .beam { opacity: 1; }
+@keyframes intro-path {
+  0% { --sx: 112vw; --sy: 18vh; animation-timing-function: ease-out; }
+  30% { --sx: 78vw; --sy: 42vh; animation-timing-function: ease-in-out; }
+  60% { --sx: 46vw; --sy: 66vh; animation-timing-function: ease-in; }
+  85%, 100% { --sx: -15vw; --sy: 38vh; }
+}
+@keyframes intro-heading {
+  0% { rotate: 160deg; }
+  30% { rotate: 145deg; }
+  60% { rotate: 200deg; }
+  85%, 100% { rotate: 190deg; }
+}
+@keyframes intro-lights {
+  0%, 62% { opacity: 0.94; }
+  66% { opacity: 0.35; }
+  69% { opacity: 0.85; }
+  73% { opacity: 0.15; }
+  76% { opacity: 0.6; }
+  86%, 100% { opacity: 0; }
+}
 
 .lead { font-size: var(--text-lg); line-height: 1.5; }
 .picture svg { display: block; width: 100%; overflow: visible; }
@@ -256,6 +292,7 @@ summary { min-height: 2.75rem; cursor: pointer; }
   .pitch { overflow-x: clip; overflow-y: visible; padding-top: var(--space-5); }
   .credit-drone { width: 4.5rem; }
   .credit { --park: 2.6rem; }
+  .intro-drone { width: 5rem; }
     .game { grid-template-columns: minmax(0, 1fr); padding: var(--space-3); }
   .board { position: relative; top: 0; width: 100%; }
   .side { padding: var(--space-3); }

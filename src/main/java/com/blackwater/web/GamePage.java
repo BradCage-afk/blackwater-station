@@ -179,11 +179,12 @@ final class GamePage {
                 <p>%s</p>
                 <p class="rival">%s</p>
                 %s
-                <p class="odds">Seed %d</p>
+                <p class="odds">Seed %d</p>%s
                 <form method="post" action="/play"><input type="hidden" name="mode" value="%s"><button class="primary">New station</button>
                 <button name="seed" value="%d">Retry this station</button></form>
                 </section>
-                """.formatted(v.status() == Status.ESCAPED ? "win" : "loss", Wording.endTitle(v), Wording.endCause(v), page.rival(), hazards, page.seed(), rules, page.seed());
+                """.formatted(v.status() == Status.ESCAPED ? "win" : "loss", Wording.endTitle(v), Wording.endCause(v), page.rival(), hazards, page.seed(),
+                v.status() == Status.ESCAPED ? "\n" + Signature.credit("victory") : "", rules, page.seed());
     }
 
     private String journal() {
