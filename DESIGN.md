@@ -53,13 +53,16 @@ Nothing casts a shadow.
 ## Motion
 | Event | Token |
 |---|---|
+| Home signature: drone flies in, its lamp writes "Made by Anshuman", parks, pings once | `--time-credit` |
+| Parked drone hover, rotor spin, nav-light blink | `--time-hover`, `--time-rotor`, `--time-blink` |
 | Button press | `--time-press` |
 | Drone moves, lamp follows | `--time-move` |
 | Room reveal, fog fade | `--time-reveal` |
 | One sonar ring, two rooms wide | `--time-sonar` |
 | Win: lamp brightens. Loss: lamp fades | `--time-ending` |
 
-All use `--ease-drift`. `prefers-reduced-motion` sets every duration to zero; nothing loops.
+All use `--ease-drift`. `prefers-reduced-motion` sets every duration to zero.
+Only the home page signature drone loops (gentle hover, rotors, nav lights), after its one flight.
 
 ## Accessibility
 - Text contrast at least 4.5:1; controls and map outlines at least 3:1.
