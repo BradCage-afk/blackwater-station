@@ -200,6 +200,13 @@ class PageTest {
     }
 
     @Test
+    void homePageCarriesTheSignature() throws Exception {
+        String home = page("/");
+        assertThat(home).contains("Made by</span> <strong>Anshuman</strong>", "class=\"credit-drone\" aria-hidden=\"true\"");
+        assertThat(home).doesNotContain("<script");
+    }
+
+    @Test
     void badSeedsAreExplainedAndEscaped() throws Exception {
         MockHttpServletResponse r = send("/play", "seed", "\"><b>x");
         assertThat(r.getStatus()).isEqualTo(400);
