@@ -48,7 +48,6 @@ Nothing casts a shadow.
 | Guide | on the home page and expandable during a run |
 | Ending panel | outcome, cause, seed, New station, Retry; hazards shown only on request |
 | Drone art | top-down quadcopter: four spinning rotors, front lens, red and green nav lights, lamp pool |
-| Victory lap | a smaller signature drone writes "Made by Anshuman" in the win panel |
 | Risk map | five `--heat-*` fills plus a percentage; unknown rooms only |
 | AI tools | AI step, Autoplay (Pause and speed while running), Risk map |
 

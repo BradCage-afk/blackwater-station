@@ -1,6 +1,6 @@
 package com.blackwater.web;
 
-/** The maker's signature and the drone art it uses. Pure SVG and CSS; the text is always in the page. */
+/** The maker's signature, shown on the home page only, and the drone art it uses. Pure SVG and CSS; the text is always in the page. */
 final class Signature {
     private Signature() {}
 

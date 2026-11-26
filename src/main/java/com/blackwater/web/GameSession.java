@@ -25,6 +25,7 @@ final class GameSession {
     private int version;
     private boolean aiHelped;
     private boolean riskMap;
+    private Double lossRisk;
     private Autoplay autoplay;
     private Instant lastAutoStep = Instant.MIN;
     private String rival;
@@ -100,6 +101,7 @@ final class GameSession {
         checkTutorial(name(action), target(action));
         PlayerView before = engine.view(state);
         PlayerView after = engine.apply(state, action);
+        if (after.status() == Status.DESTROYED && action instanceof Action.Move move) lossRisk = riskOf(before, move.room());
         step++;
         version++;
         journal.add(0, new PageState.Entry(prefix + Wording.journal(before, after, action), before.power() - after.power()));
@@ -150,6 +152,12 @@ final class GameSession {
         };
     }
 
+    /** What the clues said about a room just before the drone entered it; null if they cannot say. */
+    private static Double riskOf(PlayerView before, int room) {
+        BeliefMap belief = BeliefMap.of(before);
+        return belief.layouts() == 0 ? null : belief.rooms().get(room).risk();
+    }
+
     /** How the AI does alone on the same station. Worked out once, after the run has ended. */
     private String rival(PlayerView mine) {
         if (rival != null) return rival;
@@ -175,7 +183,7 @@ final class GameSession {
                 cameFrom, pinged, over ? seed : null, over && tutorial == null ? rival(v) : null,
                 tutorial != null, next, step + 1, tutorial == null ? 0 : tutorial.steps().size(),
                 over && tutorial != null ? tutorial.ending() : null,
-                riskMap && !over ? BeliefMap.of(v) : null, autoplay, version);
+                riskMap && !over ? BeliefMap.of(v) : null, autoplay, version, lossRisk);
         message = null;
         cameFrom = null;
         pinged = false;

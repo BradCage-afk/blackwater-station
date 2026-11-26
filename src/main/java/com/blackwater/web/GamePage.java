@@ -179,12 +179,12 @@ final class GamePage {
                 <p>%s</p>
                 <p class="rival">%s</p>
                 %s
-                <p class="odds">Seed %d</p>%s
+                <p class="odds">Seed %d</p>
                 <form method="post" action="/play"><input type="hidden" name="mode" value="%s"><button class="primary">New station</button>
                 <button name="seed" value="%d">Retry this station</button></form>
                 </section>
-                """.formatted(v.status() == Status.ESCAPED ? "win" : "loss", Wording.endTitle(v), Wording.endCause(v), page.rival(), hazards, page.seed(),
-                v.status() == Status.ESCAPED ? "\n" + Signature.credit("victory") : "", rules, page.seed());
+                """.formatted(v.status() == Status.ESCAPED ? "win" : "loss", Wording.endTitle(v),
+                Wording.endCause(v, page.lossRisk()).stream().map(Html::escape).collect(Collectors.joining("</p>\n<p>")), page.rival(), hazards, page.seed(), rules, page.seed());
     }
 
     private String journal() {
