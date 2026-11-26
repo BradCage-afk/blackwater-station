@@ -16,8 +16,19 @@ class PageController {
     }
 
     @GetMapping("/")
-    ResponseEntity<String> home(@RequestParam(name = "run", defaultValue = "") String run) {
-        return html(HttpStatus.OK, HomePage.render("", "", games.resumable(run) ? run : null));
+    ResponseEntity<String> home(@RequestParam(name = "run", defaultValue = "") String run,
+                                @RequestHeader(name = "Referer", required = false) String referer,
+                                jakarta.servlet.http.HttpServletRequest request) {
+        return html(HttpStatus.OK, HomePage.render("", "", games.resumable(run) ? run : null, !fromHere(referer, request)));
+    }
+
+    /** True if the visitor came from another page of this site, so the intro has already been seen. */
+    private static boolean fromHere(String referer, jakarta.servlet.http.HttpServletRequest request) {
+        try {
+            return referer != null && request.getServerName().equalsIgnoreCase(URI.create(referer).getHost());
+        } catch (IllegalArgumentException e) {
+            return false;
+        }
     }
 
     @PostMapping("/play")

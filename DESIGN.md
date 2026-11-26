@@ -47,12 +47,15 @@ Nothing casts a shadow.
 | Goal and senses | goal in bold; each reading explained without naming rooms |
 | Guide | on the home page and expandable during a run |
 | Ending panel | outcome, cause, seed, New station, Retry; hazards shown only on request |
+| Drone art | top-down quadcopter: four spinning rotors, front lens, red and green nav lights, lamp pool |
+| Victory lap | a smaller signature drone writes "Made by Anshuman" in the win panel |
 | Risk map | five `--heat-*` fills plus a percentage; unknown rooms only |
 | AI tools | AI step, Autoplay (Pause and speed while running), Risk map |
 
 ## Motion
 | Event | Token |
 |---|---|
+| First arrival only: page dark, drone's lamp sweeps the station, lights flicker on | `--time-intro` |
 | Home signature: drone flies in, its lamp writes "Made by Anshuman", parks, pings once | `--time-credit` |
 | Parked drone hover, rotor spin, nav-light blink | `--time-hover`, `--time-rotor`, `--time-blink` |
 | Button press | `--time-press` |
@@ -62,7 +65,7 @@ Nothing casts a shadow.
 | Win: lamp brightens. Loss: lamp fades | `--time-ending` |
 
 All use `--ease-drift`. `prefers-reduced-motion` sets every duration to zero.
-Only the home page signature drone loops (gentle hover, rotors, nav lights), after its one flight.
+Only the signature drones loop (gentle hover, rotors, nav lights), after its one flight.
 
 ## Accessibility
 - Text contrast at least 4.5:1; controls and map outlines at least 3:1.
