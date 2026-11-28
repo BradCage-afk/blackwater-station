@@ -54,3 +54,18 @@ Five sectors of six levels (`src/main/resources/levels.csv`). Each level is a fi
 clears without luck, chosen from 400 candidates per sector and ordered by difficulty (how a simple
 one-clue player fares, how many actions it takes). Stars: escape; beat the target time
 (15 s + 4 s per AI action); finish with at least the AI's power. AI help caps a run at one star.
+
+## Accounts and data
+Players can play as guests, sign up with a nickname and password, or sign in with Google.
+Progress, best results and finished runs are stored in a database, and so are sessions, so sign-ins
+survive restarts. Locally this is an H2 file in `./data`; in production, set these on Render:
+
+| Variable | Value |
+|---|---|
+| `SPRING_DATASOURCE_URL` | `jdbc:postgresql://<pooler host>:5432/postgres?sslmode=require` (Supabase session pooler) |
+| `SPRING_DATASOURCE_USERNAME` | `postgres.<project ref>` |
+| `SPRING_DATASOURCE_PASSWORD` | the database password |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | from a Google OAuth web client; Google sign-in appears only when both are set |
+
+Flyway creates the tables on first start. Cross-site form posts are refused by `SameOriginFilter`
+together with SameSite session cookies, so pages need no CSRF tokens.

@@ -9,14 +9,14 @@ final class HomePage {
 
     /** {@code run} is the id of a run that can be resumed, or null. */
     static String render(String message, String seed, String run) {
-        return render(message, seed, run, false);
+        return render(message, seed, run, false, null);
     }
 
     /** {@code intro} plays the dark opening, for visitors arriving from elsewhere. */
-    static String render(String message, String seed, String run, boolean intro) {
+    static String render(String message, String seed, String run, boolean intro, com.blackwater.account.Player me) {
         String resume = run == null ? "" : "<a class=\"button primary\" href=\"/play/" + run + "\">Resume your run</a>\n";
         return Html.page("""
-                <main class="home%s">%s
+                <main class="home%s">%s%s
                 <div class="pitch">
                 <h1>Blackwater Station</h1>
                 %s
@@ -38,7 +38,7 @@ final class HomePage {
                 </div>
                 <div class="picture">%s</div>
                 </main>
-                """.formatted(intro ? " with-intro" : "", intro ? Signature.INTRO : "", Signature.credit("headline"), resume, run == null ? "primary" : "", "Free play", Html.escape(message), Html.escape(seed), PICTURE));
+                """.formatted(intro ? " with-intro" : "", intro ? Signature.INTRO : "", AccountPages.corner(me), Signature.credit("headline"), resume, run == null ? "primary" : "", "Free play", Html.escape(message), Html.escape(seed), PICTURE));
     }
 
     /** A fixed station at the start of a run, drawn by the same code as the game. */
