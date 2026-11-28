@@ -12,14 +12,22 @@ final class Html {
 
     private static String styleVersion() {
         java.util.zip.CRC32 crc = new java.util.zip.CRC32();
-        for (String name : new String[]{"tokens", "main"}) {
-            try (var in = Html.class.getResourceAsStream("/static/css/" + name + ".css")) {
+        for (String name : new String[]{"css/tokens.css", "css/main.css", "js/clock.js"}) {
+            try (var in = Html.class.getResourceAsStream("/static/" + name)) {
                 crc.update(in.readAllBytes());
             } catch (java.io.IOException | NullPointerException e) {
-                throw new IllegalStateException("missing style sheet " + name, e);
+                throw new IllegalStateException("missing static file " + name, e);
             }
         }
         return Long.toHexString(crc.getValue());
+    }
+
+    static final String STAR = "<svg class=\"star\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M12 2.5l2.9 6.2 6.6.8-4.9 4.6 1.3 6.6L12 17.4l-5.9 3.3 1.3-6.6-4.9-4.6 6.6-.8z\"/></svg>";
+    static final String LOCK = "<svg class=\"lock\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><rect x=\"5\" y=\"10\" width=\"14\" height=\"10\" rx=\"2\"/><path d=\"M8 10V7a4 4 0 0 1 8 0v3\"/></svg>";
+
+    static String clock(long millis) {
+        long s = millis / 1000;
+        return s / 60 + ":" + String.format("%02d", s % 60);
     }
 
     static String escape(String text) {
@@ -44,6 +52,7 @@ final class Html {
                 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Saira+Extra+Condensed:wght@600&display=swap">
                 <link rel="stylesheet" href="/css/tokens.css?v=STYLE_VERSION">
                 <link rel="stylesheet" href="/css/main.css?v=STYLE_VERSION">
+                <script src="/js/clock.js?v=STYLE_VERSION" defer></script>
                 """ + extraHead + """
                 </head>
                 <body>

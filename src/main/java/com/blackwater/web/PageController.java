@@ -1,6 +1,8 @@
 package com.blackwater.web;
 
+import com.blackwater.campaign.*;
 import com.blackwater.engine.*;
+import jakarta.servlet.http.HttpSession;
 import java.net.URI;
 import org.springframework.http.*;
 import org.springframework.stereotype.Controller;
@@ -54,62 +56,80 @@ class PageController {
         }
     }
 
+    @GetMapping("/campaign")
+    ResponseEntity<String> campaign(HttpSession session) {
+        return html(HttpStatus.OK, CampaignPage.render(Visitor.progress(session), ""));
+    }
+
+    @PostMapping("/campaign/{level}")
+    ResponseEntity<String> startLevel(@PathVariable("level") String id, HttpSession session) {
+        Progress progress = Visitor.progress(session);
+        Level level = Levels.find(id).orElse(null);
+        if (level == null) return html(HttpStatus.NOT_FOUND, CampaignPage.render(progress, "There is no level " + id + "."));
+        if (!progress.unlocked(level)) return html(HttpStatus.FORBIDDEN, CampaignPage.render(progress, "Clear the level before " + id + " first."));
+        try {
+            return redirect("/play/" + games.createLevel(level).id());
+        } catch (TooManyGamesException e) {
+            return html(HttpStatus.SERVICE_UNAVAILABLE, CampaignPage.render(progress, e.getMessage()));
+        }
+    }
+
     @GetMapping("/play/{id}")
     ResponseEntity<String> play(@PathVariable("id") String id, @RequestParam(name = "mode", defaultValue = "move") String mode,
-                                @RequestParam(name = "reveal", defaultValue = "false") boolean reveal) {
-        return html(HttpStatus.OK, GamePage.render(games.page(id), Mode.of(mode), reveal));
+                                @RequestParam(name = "reveal", defaultValue = "false") boolean reveal, HttpSession session) {
+        return html(HttpStatus.OK, GamePage.render(page(id, session), Mode.of(mode), reveal));
     }
 
     @PostMapping("/play/{id}/move")
     ResponseEntity<String> move(@PathVariable("id") String id, @RequestParam("room") int room,
-                                  @RequestParam(name = "turn", required = false) Integer turn) {
-        return act(id, turn, Mode.MOVE, () -> games.apply(id, new Action.Move(room)));
+                                  @RequestParam(name = "turn", required = false) Integer turn, HttpSession session) {
+        return act(id, turn, session, Mode.MOVE, () -> games.apply(id, new Action.Move(room)));
     }
 
     @PostMapping("/play/{id}/scan")
     ResponseEntity<String> scan(@PathVariable("id") String id, @RequestParam("room") int room,
-                                  @RequestParam(name = "turn", required = false) Integer turn) {
-        return act(id, turn, Mode.MOVE, () -> games.apply(id, new Action.Scan(room)));
+                                  @RequestParam(name = "turn", required = false) Integer turn, HttpSession session) {
+        return act(id, turn, session, Mode.MOVE, () -> games.apply(id, new Action.Scan(room)));
     }
 
     @PostMapping("/play/{id}/brace")
     ResponseEntity<String> brace(@PathVariable("id") String id, @RequestParam("room") int room,
-                                  @RequestParam(name = "turn", required = false) Integer turn) {
-        return act(id, turn, Mode.MOVE, () -> games.apply(id, new Action.Brace(room)));
+                                  @RequestParam(name = "turn", required = false) Integer turn, HttpSession session) {
+        return act(id, turn, session, Mode.MOVE, () -> games.apply(id, new Action.Brace(room)));
     }
 
     @PostMapping("/play/{id}/mark")
     ResponseEntity<String> mark(@PathVariable("id") String id, @RequestParam("room") int room,
-                                  @RequestParam(name = "turn", required = false) Integer turn) {
-        return act(id, turn, Mode.MARK, () -> games.toggleMark(id, room));
+                                  @RequestParam(name = "turn", required = false) Integer turn, HttpSession session) {
+        return act(id, turn, session, Mode.MARK, () -> games.toggleMark(id, room));
     }
 
     @PostMapping("/play/{id}/ping")
-    ResponseEntity<String> ping(@PathVariable("id") String id, @RequestParam(name = "turn", required = false) Integer turn) {
-        return act(id, turn, Mode.MOVE, () -> games.apply(id, new Action.Ping()));
+    ResponseEntity<String> ping(@PathVariable("id") String id, @RequestParam(name = "turn", required = false) Integer turn, HttpSession session) {
+        return act(id, turn, session, Mode.MOVE, () -> games.apply(id, new Action.Ping()));
     }
 
     @PostMapping("/play/{id}/risks")
-    ResponseEntity<String> risks(@PathVariable("id") String id, @RequestParam(name = "turn", required = false) Integer turn) {
-        return act(id, turn, Mode.MOVE, () -> games.toggleRiskMap(id));
+    ResponseEntity<String> risks(@PathVariable("id") String id, @RequestParam(name = "turn", required = false) Integer turn, HttpSession session) {
+        return act(id, turn, session, Mode.MOVE, () -> games.toggleRiskMap(id));
     }
 
     @PostMapping("/play/{id}/autoplay")
     ResponseEntity<String> autoplay(@PathVariable("id") String id, @RequestParam("speed") String speed,
-                                      @RequestParam(name = "turn", required = false) Integer turn) {
-        return act(id, turn, Mode.MOVE, () -> games.autoplay(id, Autoplay.of(speed).orElse(null)));
+                                      @RequestParam(name = "turn", required = false) Integer turn, HttpSession session) {
+        return act(id, turn, session, Mode.MOVE, () -> games.autoplay(id, Autoplay.of(speed).orElse(null)));
     }
 
     @PostMapping("/play/{id}/agent")
-    ResponseEntity<String> agent(@PathVariable("id") String id, @RequestParam(name = "turn", required = false) Integer turn) {
-        return act(id, turn, Mode.MOVE, () -> games.agentStep(id));
+    ResponseEntity<String> agent(@PathVariable("id") String id, @RequestParam(name = "turn", required = false) Integer turn, HttpSession session) {
+        return act(id, turn, session, Mode.MOVE, () -> games.agentStep(id));
     }
 
     /**
      * Applies an action and answers with the new page straight away, saving the round trip a redirect would cost.
      * A click from an out-of-date page, such as a double click or a resubmitted form, only shows the current page.
      */
-    private ResponseEntity<String> act(String id, Integer turn, Mode next, Runnable action) {
+    private ResponseEntity<String> act(String id, Integer turn, HttpSession session, Mode next, Runnable action) {
         if (games.isCurrent(id, turn)) {
             try {
                 action.run();
@@ -117,7 +137,19 @@ class PageController {
                 games.say(id, e.getMessage());
             }
         }
-        return html(HttpStatus.OK, GamePage.render(games.page(id), next, false));
+        return html(HttpStatus.OK, GamePage.render(page(id, session), next, false));
+    }
+
+    /** The page for a run, storing a finished campaign result in the visitor's progress exactly once. */
+    private PageState page(String id, HttpSession session) {
+        PageState page = games.page(id);
+        PageState.Run run = page.run();
+        if (run.level() != null && run.over() && games.claimResult(id) && run.stars() > 0) {
+            Progress progress = Visitor.progress(session);
+            progress.record(run.level().id(), new Progress.Best(run.stars(), run.elapsedMillis(), page.view().power()));
+            Visitor.save(session, progress);
+        }
+        return page;
     }
 
     @ExceptionHandler(GameNotFoundException.class)

@@ -22,7 +22,8 @@ final class HomePage {
                 %s
                 <p class="lead">Each room shows how many flooded rooms are next door. Grab 3 cores and get out before the power dies.</p>
                 <div class="starts">
-                %s<form method="post" action="/play"><button class="%s">%s</button></form>
+                %s<a class="button %s" href="/campaign">Campaign</a>
+                <form method="post" action="/play"><button>%s</button></form>
                 <form method="post" action="/tutorial"><button>Tutorial, 8 quick moves</button></form>
                 </div>
                 <p id="home-message" class="error" role="alert">%s</p>
@@ -37,7 +38,7 @@ final class HomePage {
                 </div>
                 <div class="picture">%s</div>
                 </main>
-                """.formatted(intro ? " with-intro" : "", intro ? Signature.INTRO : "", Signature.credit("headline"), resume, run == null ? "primary" : "", run == null ? "Play" : "New station", Html.escape(message), Html.escape(seed), PICTURE));
+                """.formatted(intro ? " with-intro" : "", intro ? Signature.INTRO : "", Signature.credit("headline"), resume, run == null ? "primary" : "", "Free play", Html.escape(message), Html.escape(seed), PICTURE));
     }
 
     /** A fixed station at the start of a run, drawn by the same code as the game. */
