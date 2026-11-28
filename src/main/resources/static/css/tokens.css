@@ -11,6 +11,11 @@
   --color-suspected: #e5b84f;
   --color-lamp: #ffd08a;
   --color-on-lamp: #221503;
+  --sector-1: #5ed6c8;
+  --sector-2: #f2a65a;
+  --sector-3: #b49cff;
+  --sector-4: #57b8ff;
+  --sector-5: #ff6b81;
   --heat-0: color-mix(in oklab, var(--color-safe) 45%, var(--color-bg));
   --heat-1: color-mix(in oklab, color-mix(in oklab, var(--color-safe), var(--color-suspected)) 38%, var(--color-bg));
   --heat-2: color-mix(in oklab, var(--color-suspected) 34%, var(--color-bg));

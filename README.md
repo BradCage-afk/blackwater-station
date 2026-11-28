@@ -48,3 +48,9 @@ Errors are problem documents with a readable `detail`: 400 bad input or illegal 
 ## Deploy
 `render.yaml` and the `Dockerfile` run the game on Render. The `hosted` profile listens publicly on `$PORT`.
 Games live in memory, so a restart or sleep clears active runs.
+
+## Campaign
+Five sectors of six levels (`src/main/resources/levels.csv`). Each level is a fixed seed that the AI
+clears without luck, chosen from 400 candidates per sector and ordered by difficulty (how a simple
+one-clue player fares, how many actions it takes). Stars: escape; beat the target time
+(15 s + 4 s per AI action); finish with at least the AI's power. AI help caps a run at one star.

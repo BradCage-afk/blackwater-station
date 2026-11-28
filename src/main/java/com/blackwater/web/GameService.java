@@ -1,6 +1,7 @@
 package com.blackwater.web;
 
 import com.blackwater.agent.*;
+import com.blackwater.campaign.Level;
 import com.blackwater.engine.*;
 import java.security.SecureRandom;
 import java.time.*;
@@ -45,20 +46,24 @@ class GameService {
             throw new BadRequestException("seed must be between 0 and " + MAX_SEED + ".");
         }
         long seed = requestedSeed != null ? requestedSeed : random.nextLong(MAX_SEED + 1);
-        return store(seed, engine.newGame(GameConfig.of(rules), seed), null);
+        return store(seed, engine.newGame(GameConfig.of(rules), seed), null, null);
     }
 
     synchronized GameResponse createTutorial(Ruleset rules) {
         Tutorial tutorial = Tutorial.of(rules);
-        return store(0, engine.newGame(tutorial.config(), tutorial.station()), tutorial);
+        return store(0, engine.newGame(tutorial.config(), tutorial.station()), tutorial, null);
     }
 
-    private GameResponse store(long seed, GameState state, Tutorial tutorial) {
+    synchronized GameResponse createLevel(Level level) {
+        return store(level.seed(), engine.newGame(level.sector().config(), level.seed()), null, level);
+    }
+
+    private GameResponse store(long seed, GameState state, Tutorial tutorial, Level level) {
         removeIdle();
         if (games.size() >= maxGames) dropStalest();
         if (games.size() >= maxGames) throw new TooManyGamesException();
         String id = UUID.randomUUID().toString();
-        GameSession session = new GameSession(id, seed, engine, state, tutorial, clock.instant());
+        GameSession session = new GameSession(id, seed, engine, state, tutorial, level, clock);
         games.put(id, session);
         return session.view();
     }
@@ -99,6 +104,10 @@ class GameService {
 
     boolean isCurrent(String id, Integer version) {
         return find(id).isCurrent(version);
+    }
+
+    boolean claimResult(String id) {
+        return find(id).claimResult();
     }
 
     void say(String id, String message) {

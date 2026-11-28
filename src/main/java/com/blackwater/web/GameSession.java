@@ -1,6 +1,7 @@
 package com.blackwater.web;
 
 import com.blackwater.agent.*;
+import com.blackwater.campaign.Level;
 import com.blackwater.engine.*;
 import java.time.Instant;
 import java.util.*;
@@ -12,6 +13,11 @@ final class GameSession {
     private final GameEngine engine;
     private final GameState state;
     private final Tutorial tutorial;
+    private final Level level;
+    private final java.time.Clock clock;
+    private final Instant started;
+    private Instant ended;
+    private boolean recorded;
     private final List<PageState.Entry> journal = new ArrayList<>();
     private final Set<Integer> marks = new TreeSet<>();
     private volatile Instant lastUsed;
@@ -30,13 +36,16 @@ final class GameSession {
     private Instant lastAutoStep = Instant.MIN;
     private String rival;
 
-    GameSession(String id, long seed, GameEngine engine, GameState state, Tutorial tutorial, Instant now) {
+    GameSession(String id, long seed, GameEngine engine, GameState state, Tutorial tutorial, Level level, java.time.Clock clock) {
         this.id = id;
         this.seed = seed;
         this.engine = engine;
         this.state = state;
         this.tutorial = tutorial;
-        this.lastUsed = now;
+        this.level = level;
+        this.clock = clock;
+        this.started = clock.instant();
+        this.lastUsed = started;
         journal.add(new PageState.Entry("Start. The rooms next to the airlock and the core rooms are always safe.", 0));
     }
 
@@ -102,6 +111,7 @@ final class GameSession {
         PlayerView before = engine.view(state);
         PlayerView after = engine.apply(state, action);
         if (after.status() == Status.DESTROYED && action instanceof Action.Move move) lossRisk = riskOf(before, move.room());
+        if (after.status() != Status.ACTIVE && ended == null) ended = Instant.now(clock);
         step++;
         version++;
         journal.add(0, new PageState.Entry(prefix + Wording.journal(before, after, action), before.power() - after.power()));
@@ -178,12 +188,16 @@ final class GameSession {
         autoStep(agent, now);
         PlayerView v = engine.view(state);
         boolean over = v.status() != Status.ACTIVE;
+        if (over && ended == null) ended = now;
+        long elapsed = java.time.Duration.between(started, over ? ended : now).toMillis();
+        Integer stars = over && level != null ? level.stars(v.status() == Status.ESCAPED, java.time.Duration.ofMillis(elapsed), v.power(), aiHelped) : null;
+        PageState.Run run = new PageState.Run(level, started.toEpochMilli(), elapsed, over, aiHelped, stars);
         Tutorial.Step next = tutorial == null || over ? null : tutorial.steps().get(step);
         PageState page = new PageState(id, v, List.copyOf(journal), Set.copyOf(marks), message, aiReason, aiLayouts,
-                cameFrom, pinged, over ? seed : null, over && tutorial == null ? rival(v) : null,
+                cameFrom, pinged, over ? seed : null, over && tutorial == null && level == null ? rival(v) : null,
                 tutorial != null, next, step + 1, tutorial == null ? 0 : tutorial.steps().size(),
                 over && tutorial != null ? tutorial.ending() : null,
-                riskMap && !over ? BeliefMap.of(v) : null, autoplay, version, lossRisk);
+                riskMap && !over ? BeliefMap.of(v) : null, autoplay, version, lossRisk, run);
         message = null;
         cameFrom = null;
         pinged = false;
@@ -197,6 +211,13 @@ final class GameSession {
     /** False if the click came from a page that is out of date, such as a double click or a resubmitted form. */
     synchronized boolean isCurrent(Integer seen) {
         return seen == null || seen == version;
+    }
+
+    /** True the first time a finished campaign run asks, so each result is stored once. */
+    synchronized boolean claimResult() {
+        if (level == null || recorded || engine.view(state).status() == Status.ACTIVE) return false;
+        recorded = true;
+        return true;
     }
 
     void touch(Instant now) {

@@ -29,7 +29,7 @@ final class GamePage {
 
     private String render() {
         MapRenderer map = new MapRenderer(page, mode, reveal);
-        return Html.page("<main class=\"game\">\n<h1 class=\"visually-hidden\">Blackwater Station</h1>\n" + map.render()
+        return Html.page("<main class=\"game" + (level() == null ? "" : " sector-" + level().sector().number()) + "\">\n<h1 class=\"visually-hidden\">Blackwater Station</h1>\n" + map.render()
                 + "<div class=\"side\">\n" + status() + TABS
                 + "<div class=\"panel play\">\n" + (live ? lesson() + briefing() + ai() + actions(map) : ending() + ai()) + "</div>\n"
                 + "<div class=\"panel journal\">\n" + journal() + "</div>\n"
@@ -38,19 +38,26 @@ final class GamePage {
                 : "<meta http-equiv=\"refresh\" content=\"%d;url=/play/%s\">\n".formatted(page.autoplay().seconds(), page.id()));
     }
 
+    private com.blackwater.campaign.Level level() {
+        return page.run() == null ? null : page.run().level();
+    }
+
     private String status() {
         String cores = v.cores().stream().map(c -> "<svg viewBox=\"0 0 24 24\"><path class=\"core" + (v.collected().contains(c) ? "" : " taken")
                 + "\" d=\"M12 3 L21 12 L12 21 L3 12 Z\"/></svg>").sorted().collect(Collectors.joining());
         String leave = page.tutorial() && live ? "Leave tutorial" : "Leave";
         return """
                 <header class="status">
-                <div class="power%s"><span class="name">Power</span><strong>%d</strong></div>
+                %s                <div class="power%s"><span class="name">Power</span><strong>%d</strong></div>
                 <div><span class="name">Cores</span><span class="cores" role="img" aria-label="%d of %d">%s</span></div>
-                <a class="button leave" href="/?run=%s">%s</a>
+                <div class="time"><span class="name">Time</span><strong data-elapsed="%d" data-over="%s">%s</strong></div>
+                <a class="button leave" href="%s">%s</a>
                 <div class="charge" aria-hidden="true">%s</div>
                 </header>
-                """.formatted(v.power() <= 4 ? " low" : "", v.power(), v.collected().size(), v.cores().size(), cores,
-                page.id(), leave, "<i class=\"lit\"></i>".repeat(v.power()) + "<i></i>".repeat(v.config().power() - v.power()));
+                """.formatted(level() == null ? "" : "<p class=\"chip\">Level " + level().id() + " · " + level().sector().title() + "</p>\n",
+                v.power() <= 4 ? " low" : "", v.power(), v.collected().size(), v.cores().size(), cores,
+                page.run().elapsedMillis(), page.run().over(), Html.clock(page.run().elapsedMillis()),
+                level() == null ? "/?run=" + page.id() : "/campaign", leave, "<i class=\"lit\"></i>".repeat(v.power()) + "<i></i>".repeat(v.config().power() - v.power()));
     }
 
     private String lesson() {
@@ -161,6 +168,7 @@ final class GamePage {
     }
 
     private String ending() {
+        if (level() != null) return levelEnd();
         String rules = v.config().rules().name().toLowerCase(Locale.ROOT);
         if (page.tutorial()) {
             return """
@@ -185,6 +193,38 @@ final class GamePage {
                 </section>
                 """.formatted(v.status() == Status.ESCAPED ? "win" : "loss", Wording.endTitle(v),
                 Wording.endCause(v, page.lossRisk()).stream().map(Html::escape).collect(Collectors.joining("</p>\n<p>")), page.rival(), hazards, page.seed(), rules, page.seed());
+    }
+
+    /** The level-clear screen: stars, time against the target, power against the AI, and what to do next. */
+    private String levelEnd() {
+        var level = level();
+        var run = page.run();
+        boolean won = v.status() == Status.ESCAPED;
+        String stars = java.util.stream.IntStream.range(0, 3).mapToObj(i -> "<span class=\"big-star" + (i < run.stars() ? " on" : "")
+                + "\" style=\"--i:" + i + "\">" + Html.STAR + "</span>").collect(Collectors.joining());
+        String next = com.blackwater.campaign.Levels.next(level).map(n -> "<form method=\"post\" action=\"/campaign/" + n.id()
+                + "\"><button class=\"primary\">Next: level " + n.id() + "</button></form>").orElse("<p class=\"rival\">That was the last station. Well flown.</p>");
+        String retry = "<form method=\"post\" action=\"/campaign/" + level.id() + "\"><button" + (won ? "" : " class=\"primary\"") + ">Retry " + level.id() + "</button></form>";
+        String body = won ? """
+                <div class="stars" role="img" aria-label="%d of 3 stars">%s</div>
+                <dl class="score">
+                <div class="%s"><dt>Time</dt><dd>%s <small>target %s</small></dd></div>
+                <div class="%s"><dt>Power left</dt><dd>%d <small>AI had %d</small></dd></div>
+                </dl>
+                %s""".formatted(run.stars(), stars, run.stars() > 0 && !run.assisted() && run.elapsedMillis() <= level.targetSeconds() * 1000L ? "met" : "missed",
+                Html.clock(run.elapsedMillis()), Html.clock(level.targetSeconds() * 1000L),
+                !run.assisted() && v.power() >= level.aiPower() ? "met" : "missed", v.power(), level.aiPower(),
+                run.assisted() ? "<p class=\"odds\">The AI helped on this run, so it earns one star.</p>" : "")
+                : Wording.endCause(v, page.lossRisk()).stream().map(t -> "<p>" + Html.escape(t) + "</p>").collect(Collectors.joining("\n"));
+        return """
+                <section class="ending level-end %s" role="status">
+                <p class="kicker">Level %s · %s</p>
+                <h2>%s</h2>
+                %s
+                <div class="end-buttons">%s%s<a class="button" href="/campaign">Campaign map</a></div>
+                </section>
+                """.formatted(won ? "win" : "loss", level.id(), level.sector().title(), won ? "Station cleared" : Wording.endTitle(v),
+                body, won ? next : "", retry);
     }
 
     private String journal() {

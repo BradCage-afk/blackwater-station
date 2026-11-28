@@ -34,6 +34,11 @@ class PageTest {
         return r.getContentAsString();
     }
 
+    /** The timer moves between loads; everything else must match. */
+    private static String withoutClock(String page) {
+        return page.replaceAll("data-elapsed=\"\\d+\"", "").replaceAll(">\\d+:\\d\\d<", "><");
+    }
+
     private static int count(String text, String regex) {
         return (int) Pattern.compile(regex).matcher(text).results().count();
     }
@@ -41,7 +46,7 @@ class PageTest {
     @Test
     void pagesContainNoJavaScript() throws Exception {
         for (String page : new String[]{page("/"), page(start("7"))}) {
-            assertThat(page).doesNotContain("<script", "onclick", "javascript:");
+            assertThat(page).doesNotContain("onclick", "javascript:").contains("<script src=\"/js/clock.js?v=");
         }
     }
 
@@ -51,7 +56,7 @@ class PageTest {
         String page = page(url);
         int steps = 0;
         while (page.contains(">AI step<")) {
-            assertThat(page(url + "?reveal=true")).isEqualTo(page(url));
+            assertThat(withoutClock(page(url + "?reveal=true"))).isEqualTo(withoutClock(page(url)));
             assertThat(page).doesNotContain("8765432109876");
             assertThat(count(page, "class=\"room danger")).isLessThanOrEqualTo(count(page, "class=\"crossbar\""));
             assertThat(count(page, "class=\"spot\"")).isEqualTo(16);
@@ -203,7 +208,7 @@ class PageTest {
     void homePageCarriesTheSignature() throws Exception {
         String home = page("/");
         assertThat(home).contains("Made by</span> <strong>Anshuman</strong>", "class=\"credit-drone\" aria-hidden=\"true\"");
-        assertThat(home).doesNotContain("<script").contains("class=\"intro\"");
+        assertThat(home).contains("class=\"intro\"", "href=\"/campaign\"");
         String back = mvc.perform(get("/").header("Referer", "http://localhost/play/x")).andReturn().getResponse().getContentAsString();
         assertThat(back).contains("Anshuman").doesNotContain("class=\"intro\"");
         String away = mvc.perform(get("/").header("Referer", "https://example.com/")).andReturn().getResponse().getContentAsString();
@@ -235,5 +240,25 @@ class PageTest {
         assertThat(r.getStatus()).isEqualTo(404);
         assertThat(r.getContentAsString()).contains("expired");
         assertThat(send("/play/nope/ping", null, null).getStatus()).isEqualTo(404);
+    }
+
+    @Test
+    void campaignLocksLevelsAndRecordsClearedOnes() throws Exception {
+        var session = new org.springframework.mock.web.MockHttpSession();
+        String map = mvc.perform(get("/campaign").session(session)).andReturn().getResponse().getContentAsString();
+        assertThat(map).contains("Sector 1", "Shallows", "Abyss", "aria-label=\"Level 1-2, locked\"");
+        assertThat(mvc.perform(post("/campaign/1-2").session(session)).andReturn().getResponse().getStatus()).isEqualTo(403);
+        assertThat(mvc.perform(post("/campaign/9-9").session(session)).andReturn().getResponse().getStatus()).isEqualTo(404);
+        String url = mvc.perform(post("/campaign/1-1").session(session)).andReturn().getResponse().getHeader("Location");
+        String page = mvc.perform(get(url).session(session)).andReturn().getResponse().getContentAsString();
+        assertThat(page).contains("Level 1-1", "sector-1", "data-elapsed=");
+        for (int i = 0; i < 40 && page.contains(">AI step<"); i++) {
+            page = mvc.perform(post(url + "/agent").session(session)).andReturn().getResponse().getContentAsString();
+        }
+        assertThat(page).contains("Station cleared", "aria-label=\"1 of 3 stars\"", "The AI helped", "Next: level 1-2");
+        mvc.perform(get(url).session(session));
+        map = mvc.perform(get("/campaign").session(session)).andReturn().getResponse().getContentAsString();
+        assertThat(map).contains("aria-label=\"Level 1-1, 1 of 3 stars\"", "aria-label=\"Level 1-2\"").contains("<strong>1</strong> / 90 stars");
+        assertThat(mvc.perform(post("/campaign/1-2").session(session)).andReturn().getResponse().getStatus()).isEqualTo(303);
     }
 }
