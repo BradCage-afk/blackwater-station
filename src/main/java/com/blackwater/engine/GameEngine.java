@@ -81,7 +81,7 @@ public final class GameEngine {
 
     private void requireAdjacent(GameState s, int room) {
         require(s.station.map().contains(room), "No such room: " + room + ".");
-        require(s.station.map().neighbours(s.position).contains(room), "Room " + room + " is not adjacent.");
+        require(s.station.map().neighbours(s.position).contains(room), "You are not next to " + s.station.map().name(room) + ".");
     }
 
     private void spend(GameState s, int cost) {

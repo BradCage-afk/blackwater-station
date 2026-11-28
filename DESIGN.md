@@ -41,7 +41,7 @@ Nothing casts a shadow.
 | Log entry | journal line: room, readings in words, power spent; newest first |
 | Action buttons | Normal: Move, Scan. Expert: Move, Ping, Brace, Mark. Cost shown; disabled reason in text |
 | Status bar | power, cores, actions |
-| Normal room | id above, flooded-neighbour count inside once visited |
+| Normal room | grid name above, flooded-neighbour count inside once visited |
 | Tutorial | lesson panel; dashed lamp ring on the target room, lamp outline on the target button |
 | Side tabs | Play, Journal, Help; CSS radio tabs, Play after every action |
 | Goal and senses | goal in bold; each reading explained without naming rooms |

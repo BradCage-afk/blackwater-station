@@ -69,8 +69,8 @@ class PageTest {
     void illegalActionsShowTheReasonOnce() throws Exception {
         String url = start("5");
         send(url + "/move", "room", "0");
-        assertThat(page(url)).contains("Room 0 is not adjacent.");
-        assertThat(page(url)).doesNotContain("not adjacent").contains("<dd>20</dd>");
+        assertThat(page(url)).contains("You are not next to the airlock.");
+        assertThat(page(url)).doesNotContain("not next to").contains("<dd>18</dd>");
         send(url + "/mark", "room", "0");
         assertThat(page(url)).contains("Only unknown rooms can be marked.");
     }
@@ -78,14 +78,14 @@ class PageTest {
     @Test
     void marksToggleAndPingAnimatesOnce() throws Exception {
         String url = start("5");
-        Matcher free = Pattern.compile("value=\"(\\d+)\"[^>]*aria-label=\"Room \\d+, unknown").matcher(page(url));
+        Matcher free = Pattern.compile("value=\"(\\d+)\"[^>]*aria-label=\"Room [A-D][1-4], unknown").matcher(page(url));
         assertThat(free.find()).isTrue();
         send(url + "/mark", "room", free.group(1));
         assertThat(count(page(url), "room suspected")).isEqualTo(1);
         send(url + "/mark", "room", free.group(1));
         assertThat(count(page(url), "room suspected")).isZero();
         send(url + "/ping", null, null);
-        assertThat(page(url)).contains("sonar-ring", "<dd>18</dd>");
+        assertThat(page(url)).contains("sonar-ring", "<dd>16</dd>");
         assertThat(page(url)).doesNotContain("sonar-ring");
     }
 
@@ -100,7 +100,7 @@ class PageTest {
                 page = page(url);
             }
             assertThat(page).contains("Alone, the AI");
-            assertThat(count(page(url + "?reveal=true"), "class=\"room danger")).isEqualTo(5);
+            assertThat(count(page(url + "?reveal=true"), "class=\"room danger")).isEqualTo(6);
         }
     }
 
@@ -139,7 +139,7 @@ class PageTest {
         assertThat(page(url + "?mode=scan")).contains("Not yet, that comes later.").doesNotContain("Scan is on");
         assertThat(count(page(url + "?mode=scan"), "class=\"spot\"[^>]*adjacent\">")).isEqualTo(2);
         send(url + "/move", "room", "2");
-        assertThat(page(url + "?mode=scan")).contains("Scan is on. Now click room 3 on the map.", "choosing");
+        assertThat(page(url + "?mode=scan")).contains("Scan is on. Now click room A2 on the map.", "choosing");
         assertThat(page(url)).contains("Press Scan").doesNotContain("Scan is on");
     }
 

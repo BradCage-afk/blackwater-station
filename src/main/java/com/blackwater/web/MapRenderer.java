@@ -77,10 +77,10 @@ final class MapRenderer {
         boolean counting = v.config().rules() == Ruleset.NORMAL;
         Percepts reading = v.readings().get(id);
         if (counting) {
-            text(0, -60, "label", id == 0 ? "Airlock" : String.valueOf(id));
+            text(0, -60, "label", room.label());
             if (reading != null && hazard == null) text(0, 18, "number count", String.valueOf(reading.count()));
         } else {
-            text(0, hazard == null ? 14 : -66, hazard == null ? "number" : "number small", id == 0 ? "A" : String.valueOf(id));
+            text(0, hazard == null ? 14 : -66, hazard == null ? "number" : "number small", id == 0 ? "" : room.label());
             if (id == 0) text(0, -62, "label", "Airlock");
         }
         if (page.step() != null && Integer.valueOf(id).equals(page.step().room())) add("<circle class=\"target\" r=\"92\"/>");
@@ -111,7 +111,7 @@ final class MapRenderer {
 
     private void drawButton(Room room) {
         int id = room.id();
-        StringJoiner label = new StringJoiner(", ").add(Wording.room(id)).add(words(id));
+        StringJoiner label = new StringJoiner(", ").add(Wording.room(v.map(), id)).add(words(id));
         if (v.cores().contains(id)) label.add(v.collected().contains(id) ? "core recovered" : "holds a core");
         if (v.pings().containsKey(id)) label.add("sonar " + v.pings().get(id));
         if (id == v.position()) label.add("drone is here");
