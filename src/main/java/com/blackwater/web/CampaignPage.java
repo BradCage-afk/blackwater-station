@@ -7,7 +7,7 @@ import java.util.stream.Collectors;
 final class CampaignPage {
     private CampaignPage() {}
 
-    static String render(Progress progress, String message) {
+    static String render(Progress progress, String message, com.blackwater.account.Player me) {
         Level current = progress.current();
         StringBuilder sectors = new StringBuilder();
         for (Sector sector : Sector.values()) {
@@ -27,12 +27,13 @@ final class CampaignPage {
                 <a class="button" href="/">Home</a>
                 <div><p class="kicker">Campaign</p><h1>Blackwater Station</h1></div>
                 <p class="total">%s <strong>%d</strong> / %d stars</p>
+                %s
                 </header>
                 <p id="campaign-message" class="error" role="alert">%s</p>
                 <p class="how">Clear a level to open the next. Stars: escape, beat the time, and finish with as much power as the AI.</p>
                 %s
                 </main>
-                """.formatted(Html.STAR, progress.stars(), 3 * Levels.all().size(), Html.escape(message), sectors));
+                """.formatted(Html.STAR, progress.stars(), 3 * Levels.all().size(), AccountPages.corner(me), Html.escape(message), sectors));
     }
 
     private static String node(Level level, Progress progress, boolean current) {

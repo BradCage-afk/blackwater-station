@@ -12,16 +12,18 @@ import org.springframework.web.bind.annotation.*;
 @Controller
 class PageController {
     private final GameService games;
+    private final com.blackwater.account.Accounts accounts;
 
-    PageController(GameService games) {
+    PageController(GameService games, com.blackwater.account.Accounts accounts) {
         this.games = games;
+        this.accounts = accounts;
     }
 
     @GetMapping("/")
     ResponseEntity<String> home(@RequestParam(name = "run", defaultValue = "") String run,
                                 @RequestHeader(name = "Referer", required = false) String referer,
                                 jakarta.servlet.http.HttpServletRequest request) {
-        return html(HttpStatus.OK, HomePage.render("", "", games.resumable(run) ? run : null, !fromHere(referer, request)));
+        return html(HttpStatus.OK, HomePage.render("", "", games.resumable(run) ? run : null, !fromHere(referer, request), accounts.current().orElse(null)));
     }
 
     /** True if the visitor came from another page of this site, so the intro has already been seen. */
@@ -58,19 +60,19 @@ class PageController {
 
     @GetMapping("/campaign")
     ResponseEntity<String> campaign(HttpSession session) {
-        return html(HttpStatus.OK, CampaignPage.render(Visitor.progress(session), ""));
+        return html(HttpStatus.OK, CampaignPage.render(accounts.progress(session), "", accounts.current().orElse(null)));
     }
 
     @PostMapping("/campaign/{level}")
     ResponseEntity<String> startLevel(@PathVariable("level") String id, HttpSession session) {
-        Progress progress = Visitor.progress(session);
+        Progress progress = accounts.progress(session);
         Level level = Levels.find(id).orElse(null);
-        if (level == null) return html(HttpStatus.NOT_FOUND, CampaignPage.render(progress, "There is no level " + id + "."));
-        if (!progress.unlocked(level)) return html(HttpStatus.FORBIDDEN, CampaignPage.render(progress, "Clear the level before " + id + " first."));
+        if (level == null) return html(HttpStatus.NOT_FOUND, CampaignPage.render(progress, "There is no level " + id + ".", accounts.current().orElse(null)));
+        if (!progress.unlocked(level)) return html(HttpStatus.FORBIDDEN, CampaignPage.render(progress, "Clear the level before " + id + " first.", accounts.current().orElse(null)));
         try {
             return redirect("/play/" + games.createLevel(level).id());
         } catch (TooManyGamesException e) {
-            return html(HttpStatus.SERVICE_UNAVAILABLE, CampaignPage.render(progress, e.getMessage()));
+            return html(HttpStatus.SERVICE_UNAVAILABLE, CampaignPage.render(progress, e.getMessage(), accounts.current().orElse(null)));
         }
     }
 
@@ -144,10 +146,9 @@ class PageController {
     private PageState page(String id, HttpSession session) {
         PageState page = games.page(id);
         PageState.Run run = page.run();
-        if (run.level() != null && run.over() && games.claimResult(id) && run.stars() > 0) {
-            Progress progress = Visitor.progress(session);
-            progress.record(run.level().id(), new Progress.Best(run.stars(), run.elapsedMillis(), page.view().power()));
-            Visitor.save(session, progress);
+        if (run.level() != null && run.over() && games.claimResult(id)) {
+            accounts.record(session, run.level().id(), page.view().status() == Status.ESCAPED, run.stars(),
+                    run.elapsedMillis(), page.view().power(), run.assisted());
         }
         return page;
     }

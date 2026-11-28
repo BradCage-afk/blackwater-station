@@ -242,23 +242,37 @@ class PageTest {
         assertThat(send("/play/nope/ping", null, null).getStatus()).isEqualTo(404);
     }
 
+    /** A tiny browser: keeps the session cookie between requests. */
+    final class Browser {
+        jakarta.servlet.http.Cookie[] cookies = {};
+
+        MockHttpServletResponse go(org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder request) throws Exception {
+            if (cookies.length > 0) request.cookie(cookies);
+            MockHttpServletResponse r = mvc.perform(request).andReturn().getResponse();
+            if (r.getCookies().length > 0) cookies = r.getCookies();
+            return r;
+        }
+
+        String page(String path) throws Exception {
+            return go(get(path)).getContentAsString();
+        }
+    }
+
     @Test
     void campaignLocksLevelsAndRecordsClearedOnes() throws Exception {
-        var session = new org.springframework.mock.web.MockHttpSession();
-        String map = mvc.perform(get("/campaign").session(session)).andReturn().getResponse().getContentAsString();
+        Browser b = new Browser();
+        String map = b.page("/campaign");
         assertThat(map).contains("Sector 1", "Shallows", "Abyss", "aria-label=\"Level 1-2, locked\"");
-        assertThat(mvc.perform(post("/campaign/1-2").session(session)).andReturn().getResponse().getStatus()).isEqualTo(403);
-        assertThat(mvc.perform(post("/campaign/9-9").session(session)).andReturn().getResponse().getStatus()).isEqualTo(404);
-        String url = mvc.perform(post("/campaign/1-1").session(session)).andReturn().getResponse().getHeader("Location");
-        String page = mvc.perform(get(url).session(session)).andReturn().getResponse().getContentAsString();
+        assertThat(b.go(post("/campaign/1-2")).getStatus()).isEqualTo(403);
+        assertThat(b.go(post("/campaign/9-9")).getStatus()).isEqualTo(404);
+        String url = b.go(post("/campaign/1-1")).getHeader("Location");
+        String page = b.page(url);
         assertThat(page).contains("Level 1-1", "sector-1", "data-elapsed=");
-        for (int i = 0; i < 40 && page.contains(">AI step<"); i++) {
-            page = mvc.perform(post(url + "/agent").session(session)).andReturn().getResponse().getContentAsString();
-        }
+        for (int i = 0; i < 40 && page.contains(">AI step<"); i++) page = b.go(post(url + "/agent")).getContentAsString();
         assertThat(page).contains("Station cleared", "aria-label=\"1 of 3 stars\"", "The AI helped", "Next: level 1-2");
-        mvc.perform(get(url).session(session));
-        map = mvc.perform(get("/campaign").session(session)).andReturn().getResponse().getContentAsString();
-        assertThat(map).contains("aria-label=\"Level 1-1, 1 of 3 stars\"", "aria-label=\"Level 1-2\"").contains("<strong>1</strong> / 90 stars");
-        assertThat(mvc.perform(post("/campaign/1-2").session(session)).andReturn().getResponse().getStatus()).isEqualTo(303);
+        b.page(url);
+        map = b.page("/campaign");
+        assertThat(map).contains("aria-label=\"Level 1-1, 1 of 3 stars\"", "aria-label=\"Level 1-2\"", "<strong>1</strong> / 90 stars");
+        assertThat(b.go(post("/campaign/1-2")).getStatus()).isEqualTo(303);
     }
 }
